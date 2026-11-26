@@ -336,6 +336,7 @@ private fun NotificationKind.icon(): ImageVector = when (this) {
     NotificationKind.EventCreated -> AvIcons.CalendarAdd
     NotificationKind.RoleChanged -> AvIcons.Shield
     NotificationKind.Reminder -> AvIcons.Bell
+    NotificationKind.Moderation -> AvIcons.Flag
     NotificationKind.Unknown -> AvIcons.Bell
 }
 

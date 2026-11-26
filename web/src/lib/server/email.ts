@@ -54,6 +54,21 @@ export async function sendNudgeEmail(p: { email: string; groupName: string; url:
 	});
 }
 
+/** A message from the Availabliss team to one person (a report's outcome, or a warning). Plain text, written by staff. */
+export async function sendTeamEmail(to: string, p: { subject: string; text: string }) {
+	await deliver({
+		to,
+		subject: p.subject,
+		html: layout(
+			p.text
+				.split(/\n{2,}/)
+				.map((para) => `<p style="${P}">${escapeHtml(para).replace(/\n/g, '<br>')}</p>`)
+				.join('')
+		),
+		text: p.text
+	});
+}
+
 /** Tells the operator about a report of a message or a person (to act on within 24 hours). */
 export async function sendReportEmail(
 	to: string,

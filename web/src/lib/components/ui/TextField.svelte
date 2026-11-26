@@ -41,6 +41,8 @@
 			{rows}
 			aria-invalid={error ? 'true' : undefined}
 			aria-describedby={describedBy}
+			name={rest.name}
+			form={rest.form}
 			placeholder={rest.placeholder}
 			maxlength={rest.maxlength}
 			required={rest.required}

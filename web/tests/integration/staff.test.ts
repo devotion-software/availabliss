@@ -1,23 +1,27 @@
 import './setup';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { createGroup } from '#lib/server/groups';
 import { deleteMessage, listMessages, sendPoll, sendText } from '#lib/server/chat';
 import { uploadAttachment } from '#lib/server/attachments';
 import { createReport } from '#lib/server/moderation';
 import {
+	DEFAULT_WARNING,
+	deleteReportedAccount,
 	deleteReportedMessage,
 	getReport,
 	listReports,
+	messageContext,
 	reopenReport,
 	reportFile,
 	resolveReport,
 	suspendUser,
-	unsuspendUser
+	unsuspendUser,
+	warnReportedUser
 } from '#lib/server/staff';
 import { getObject } from '#lib/server/media';
 import { db } from '#lib/server/db';
-import { reports, session, user } from '#lib/server/db/schema';
+import { notifications, reports, session, user } from '#lib/server/db/schema';
 import { apiError, everyDay, fixture } from './fixtures';
 
 const fx = fixture('staff');
@@ -114,5 +118,64 @@ describe('suspending', () => {
 
 		await unsuspendUser(troll, staff);
 		expect((await db.query.user.findFirst({ where: eq(user.id, troll) }))!.suspendedAt).toBeNull();
+	});
+});
+
+const teamMessages = (userId: string) =>
+	db.query.notifications.findMany({ where: and(eq(notifications.userId, userId), eq(notifications.kind, 'moderation')) });
+
+describe('messages from the team', () => {
+	test('the reporter can be told the outcome, without the details', async () => {
+		const before = (await teamMessages(reporter)).length;
+		const a = await createReport(reporter, { messageId: (await sendText(group, troll, 'Meh')).id, reason: 'spam' });
+		await resolveReport(a.id, staff, 'dismissed', null, { tellReporter: true });
+		const b = await createReport(reporter, { userId: troll, groupId: group, reason: 'harassment' });
+		await resolveReport(b.id, staff, 'actioned', 'Spoke to them', { tellReporter: false });
+		const told = await teamMessages(reporter);
+		expect(told).toHaveLength(before + 1);
+		expect(told.at(-1)).toMatchObject({ groupId: null, title: 'Thanks for your report' });
+		expect(told.at(-1)!.body).toContain("didn't find anything against our rules");
+		expect(told.at(-1)!.body).not.toContain('Spoke to them');
+	});
+
+	test('a warning reaches the reported person and closes the report', async () => {
+		const { id } = await createReport(reporter, { userId: troll, groupId: group, reason: 'harassment' });
+		await warnReportedUser(id, staff, '', { tellReporter: true });
+		const warned = (await teamMessages(troll)).at(-1)!;
+		expect(warned).toMatchObject({ title: 'A message from the Availabliss team', body: DEFAULT_WARNING });
+		expect(await status(id)).toMatchObject({ status: 'actioned', note: `Warned: ${DEFAULT_WARNING}` });
+		expect((await teamMessages(reporter)).at(-1)!.body).toContain('took action');
+	});
+});
+
+describe('context', () => {
+	test('the reported message with the messages either side, as the chat is now', async () => {
+		const g = (await createGroup(reporter, { name: 'Context', requirement: everyDay() }, 'UTC')).id;
+		await fx.join(g, troll);
+		for (const n of [1, 2, 3]) await sendText(g, reporter, `Before ${n}`);
+		const bad = await sendText(g, troll, 'The bad one');
+		const after = await sendText(g, reporter, 'After 1');
+		await deleteMessage(after.id, reporter);
+		const ctx = await messageContext(bad.id, 2);
+		expect(ctx.map((c) => c.text)).toEqual(['Before 2', 'Before 3', 'The bad one', 'This message was deleted']);
+		expect(ctx.find((c) => c.reported)).toMatchObject({ id: bad.id, authorName: 'Rex' });
+		expect(ctx.at(-1)!.deleted).toBe(true);
+	});
+});
+
+describe('deleting an account', () => {
+	test("deletes the reported person's account, keeps the report, and refuses your own", async () => {
+		const victim = await fx.user({ name: 'Goner' });
+		await fx.join(group, victim);
+		const { id } = await createReport(reporter, { messageId: (await sendText(group, victim, 'Spam spam')).id, reason: 'spam' });
+		await deleteReportedAccount(id, staff, null);
+		expect(await db.query.user.findFirst({ where: eq(user.id, victim) })).toBeUndefined();
+		const after = await getReport(id);
+		expect(after).toMatchObject({ status: 'actioned', note: 'Account deleted', reported: null });
+		expect(after.snapshot.userName).toBe('Goner');
+
+		await fx.join(group, staff);
+		const self = await createReport(reporter, { userId: staff, groupId: group, reason: 'other' });
+		expect((await apiError(deleteReportedAccount(self.id, staff, null))).status).toBe(400);
 	});
 });

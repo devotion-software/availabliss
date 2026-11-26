@@ -641,14 +641,17 @@ export const NOTIFICATION_KINDS = [
 	 * A reminder: a confirmed plan is tomorrow or in an hour (`data.eventId`), or a proposal you
 	 * haven't replied to is within a day (`data.proposalId`). `data.reminder` is 'day', 'hour' or 'reply'.
 	 */
-	'reminder'
+	'reminder',
+	/** A message from the Availabliss team: what happened to your report, or a warning about your behaviour. No group. */
+	'moderation'
 ] as const;
 /**
  * What an Activity item (and its push) is about. `proposal.changed`: a confirmed plan changed
  * (someone can't make it any more, or it was cancelled). `role.changed`: your role in a group changed
  * (`data.role` is the new one). `reminder`: a confirmed plan is tomorrow or in an hour
  * (`data.eventId`), or a proposal you haven't replied to is within a day (`data.proposalId`);
- * `data.reminder` is 'day', 'hour', 'reply' or 'next' ("Same again?"). Show kinds you don't know
+ * `data.reminder` is 'day', 'hour', 'reply' or 'next' ("Same again?"). `moderation`: a message from the
+ * Availabliss team (an outcome of your report, or a warning), with no group. Show kinds you don't know
  * with a generic icon, and open the group (or proposal) from `data`.
  */
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];

@@ -27,7 +27,21 @@ files and any shared place) and what the reporter said. Then:
 - **Suspend**: signs them out on every device at once and refuses every sign-in
   ("This account is suspended…") until you **Unsuspend** them from any of their
   reports. Their messages stay in their groups. The report closes as actioned.
+- **Warn**: sends them a message from "the Availabliss team" (in Activity, as a
+  push and by email). There's a standard warning you can edit. They aren't told
+  who reported them. Closes the report as actioned.
+- **Delete account**: deletes the account and its data as if they'd done it
+  themselves (groups they own pass to someone else; their messages stay as from a
+  deleted account). Not for staff accounts. Suspending can be undone; this can't.
 - **Reopen** a closed report to look again.
+
+**Tell the reporter what happened** is ticked by default: when you close a report
+they get a "Thanks for your report" message (Activity, push and email) saying
+either that you took action, or that you didn't find anything against the rules.
+It never says what was done.
+
+Above the actions, **Around it in the chat** shows the messages either side of
+the reported one, as the chat is now.
 
 Who closed a report, when and the note are kept on it. Every staff action is also
 logged (`[staff] …`).
@@ -38,8 +52,3 @@ A report keeps a snapshot of the message. If its author deletes the message whil
 the report is open, its files are kept (not shown in the chat) so staff can still
 open them from the report; they're deleted once the message has no open reports.
 Deleting a whole group still deletes everything sent in it.
-
-## Not built yet
-
-- Telling the reporter what happened.
-- Deleting an account from `/admin` (suspend instead, or delete it in the database).

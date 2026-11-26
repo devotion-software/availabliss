@@ -3,17 +3,20 @@
  * STAFF_EMAILS. Every action is logged and recorded on the report (`resolvedBy`, `note`).
  * See docs/MODERATION.md.
  */
-import { and, count, desc, eq, inArray, ne } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, inArray, lt, ne } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/mysql-core';
 import type { ReportReason } from '#lib/types';
 import { db } from './db';
-import { groups, messages, reports, session, user, type ReportSnapshot } from './db/schema';
+import { groups, messages, polls, reports, session, user, type ReportSnapshot } from './db/schema';
 import { badRequest, notFound } from './http';
 import { env } from './env';
 import { log } from './log';
 import { deleteMessageAsStaff } from './chat';
 import { releaseEvidence } from './moderation';
 import { getObject } from './media';
+import { notify } from './notifications';
+import { sendTeamEmail } from './email';
+import { deleteAccount } from './users';
 
 export type ReportStatus = 'open' | 'dismissed' | 'actioned';
 export const REPORT_STATUSES: ReportStatus[] = ['open', 'dismissed', 'actioned'];
@@ -154,7 +157,13 @@ export async function getReport(id: string): Promise<StaffReportDetail> {
 }
 
 /** Closes a report as dismissed (nothing wrong) or actioned (something was done), with a note. */
-export async function resolveReport(id: string, staffId: string, status: 'dismissed' | 'actioned', note: string | null): Promise<void> {
+export async function resolveReport(
+	id: string,
+	staffId: string,
+	status: 'dismissed' | 'actioned',
+	note: string | null,
+	opts: { tellReporter?: boolean } = {}
+): Promise<void> {
 	const row = await db.query.reports.findFirst({ where: eq(reports.id, id) });
 	if (!row) throw notFound('Report not found');
 	await db
@@ -163,6 +172,133 @@ export async function resolveReport(id: string, staffId: string, status: 'dismis
 		.where(eq(reports.id, id));
 	log.info('staff', `report ${status}`, { reportId: id, staffId });
 	if (row.messageId) await releaseEvidence(row.messageId);
+	if (opts.tellReporter && row.reporterId) await sendTeamMessage(row.reporterId, outcomeMessage(row, status));
+}
+
+// ─── Messages from the team ───────────────────────────────────────────────
+
+/** Activity items keep 400 characters; the email has the whole message. */
+const ACTIVITY_BODY_CHARS = 400;
+
+/**
+ * A message from the Availabliss team to one person: an Activity item and a push (`moderation`, no
+ * group, never muted) and an email with the whole text.
+ */
+export async function sendTeamMessage(userId: string, message: { title: string; text: string }): Promise<void> {
+	const account = await db.query.user.findFirst({ where: eq(user.id, userId), columns: { email: true } });
+	if (!account) return;
+	const body = message.text.length > ACTIVITY_BODY_CHARS ? `${message.text.slice(0, ACTIVITY_BODY_CHARS - 1).trimEnd()}…` : message.text;
+	await notify([userId], { kind: 'moderation', groupId: null, title: message.title, body });
+	await sendTeamEmail(account.email, { subject: message.title, text: message.text }).catch((err) =>
+		log.warn('staff', 'team email failed', { err, userId })
+	);
+}
+
+/** What the reporter is told: whether anything was done, never what. */
+export function outcomeMessage(row: Pick<typeof reports.$inferSelect, 'messageId' | 'snapshot'>, status: 'dismissed' | 'actioned') {
+	const name = row.snapshot.userName ?? 'someone';
+	const what = row.messageId ? `a message from ${name}` : name;
+	return status === 'actioned'
+		? {
+				title: 'Thanks for your report',
+				text: `Thanks for reporting ${what}. We looked into it and took action. We don't share the details, but your report helped keep Availabliss friendly.`
+			}
+		: {
+				title: 'Thanks for your report',
+				text: `Thanks for reporting ${what}. We looked into it and didn't find anything against our rules this time. If it happens again, report it and we'll take another look. You can also block them from the group's member list.`
+			};
+}
+
+export const WARNING_TITLE = 'A message from the Availabliss team';
+export const DEFAULT_WARNING =
+	"We've had a report about something you shared in a group chat, and it goes against our rules. Please keep Availabliss friendly for everyone: if it happens again, we may suspend your account.";
+
+/** Sends the reported person a warning (staff can edit the text), and closes the report as actioned if it's open. */
+export async function warnReportedUser(id: string, staffId: string, text: string, opts: { tellReporter?: boolean } = {}): Promise<void> {
+	const row = await db.query.reports.findFirst({ where: eq(reports.id, id) });
+	if (!row) throw notFound('Report not found');
+	if (!row.reportedUserId) throw badRequest('That account no longer exists');
+	const warning = text.trim() || DEFAULT_WARNING;
+	await sendTeamMessage(row.reportedUserId, { title: WARNING_TITLE, text: warning });
+	log.info('staff', 'user warned', { reportId: id, userId: row.reportedUserId, staffId });
+	const note = `Warned: ${warning}`;
+	if (row.status === 'open') await resolveReport(id, staffId, 'actioned', note, opts);
+	else
+		await db
+			.update(reports)
+			.set({ note: row.note ? `${row.note}\n\n${note}` : note })
+			.where(eq(reports.id, id));
+}
+
+/**
+ * Deletes the reported person's account and all its data (as if they'd deleted it themselves), after
+ * closing the report as actioned. Not for yourself or other staff.
+ */
+export async function deleteReportedAccount(id: string, staffId: string, note: string | null, opts: { tellReporter?: boolean } = {}): Promise<void> {
+	const row = await db.query.reports.findFirst({ where: eq(reports.id, id) });
+	if (!row) throw notFound('Report not found');
+	const target = row.reportedUserId
+		? await db.query.user.findFirst({ where: eq(user.id, row.reportedUserId), columns: { id: true, email: true } })
+		: null;
+	if (!target) throw badRequest('That account no longer exists');
+	if (target.id === staffId || isStaff(target)) throw badRequest("Staff accounts can't be deleted here");
+	if (row.status === 'open') await resolveReport(id, staffId, 'actioned', note || 'Account deleted', opts);
+	else
+		await db
+			.update(reports)
+			.set({ note: note || 'Account deleted' })
+			.where(eq(reports.id, id));
+	await deleteAccount(target.id);
+	log.info('staff', 'account deleted', { reportId: id, userId: target.id, staffId });
+}
+
+// ─── Context ──────────────────────────────────────────────────────────────
+
+export interface ContextMessage {
+	id: string;
+	authorName: string | null;
+	text: string;
+	createdAt: string;
+	deleted: boolean;
+	/** The reported message itself. */
+	reported: boolean;
+}
+
+/** The reported message with up to `around` messages either side, as the chat is now. */
+export async function messageContext(messageId: string, around = 6): Promise<ContextMessage[]> {
+	const anchor = await db.query.messages.findFirst({ where: eq(messages.id, messageId), columns: { groupId: true, seq: true } });
+	if (!anchor) return [];
+	const select = () =>
+		db
+			.select({ message: messages, name: user.name, question: polls.question })
+			.from(messages)
+			.leftJoin(user, eq(user.id, messages.authorId))
+			.leftJoin(polls, eq(polls.id, messages.pollId));
+	const [before, at, after] = await Promise.all([
+		select()
+			.where(and(eq(messages.groupId, anchor.groupId), lt(messages.seq, anchor.seq)))
+			.orderBy(desc(messages.seq))
+			.limit(around),
+		select().where(eq(messages.id, messageId)),
+		select()
+			.where(and(eq(messages.groupId, anchor.groupId), gt(messages.seq, anchor.seq)))
+			.orderBy(asc(messages.seq))
+			.limit(around)
+	]);
+	return [...before.reverse(), ...at, ...after].map(({ message: m, name, question }) => ({
+		id: m.id,
+		authorName: m.authorId ? (name ?? 'Deleted account') : null,
+		text: m.deletedAt
+			? 'This message was deleted'
+			: m.kind === 'poll'
+				? `Poll: ${question ?? ''}`
+				: m.location
+					? `📍 ${m.location.name || 'Location'}`
+					: m.body || `(${m.kind === 'text' ? 'photo or file' : m.kind})`,
+		createdAt: m.createdAt.toISOString(),
+		deleted: m.deletedAt !== null,
+		reported: m.id === messageId
+	}));
 }
 
 /** Opens a closed report again (a mistake, or it needs another look). */
@@ -172,14 +308,14 @@ export async function reopenReport(id: string, staffId: string): Promise<void> {
 }
 
 /** Deletes the reported message for everyone, then closes the report as actioned. */
-export async function deleteReportedMessage(id: string, staffId: string, note: string | null): Promise<void> {
+export async function deleteReportedMessage(id: string, staffId: string, note: string | null, opts: { tellReporter?: boolean } = {}): Promise<void> {
 	const row = await db.query.reports.findFirst({ where: eq(reports.id, id) });
 	if (!row) throw notFound('Report not found');
 	if (!row.messageId) throw badRequest('This report is about a person, not a message');
 	const message = await db.query.messages.findFirst({ where: eq(messages.id, row.messageId), columns: { id: true } });
 	if (message) await deleteMessageAsStaff(row.messageId);
 	log.info('staff', 'reported message deleted', { reportId: id, messageId: row.messageId, staffId });
-	await resolveReport(id, staffId, 'actioned', note || 'Message deleted');
+	await resolveReport(id, staffId, 'actioned', note || 'Message deleted', opts);
 }
 
 /** Suspends an account: signed out everywhere at once, and every sign-in is refused (auth.ts). */

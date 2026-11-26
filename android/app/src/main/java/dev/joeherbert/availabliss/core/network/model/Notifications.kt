@@ -26,6 +26,9 @@ enum class NotificationKind(override val wire: String) : WireEnum {
      */
     Reminder("reminder"),
 
+    /** A message from the Availabliss team (an outcome of your report, or a warning), with no group. */
+    Moderation("moderation"),
+
     /** A kind added on the server after this build. */
     Unknown(""),
 }

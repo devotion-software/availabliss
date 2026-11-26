@@ -44,25 +44,25 @@ are shrunk to fit 512 px, event covers 1600 px.
 
 ## Authentication
 
-| Client  | How requests are authenticated |
-| ------- | ------------------------------ |
-| Web     | Better Auth session cookie (set by the sign-in endpoints). |
-| Native  | `Authorization: Bearer <token>` (Better Auth `bearer` plugin). The token is returned in the `set-auth-token` response header of every successful sign-in call. Store it in the Keychain / EncryptedSharedPreferences. |
+| Client | How requests are authenticated                                                                                                                                                                                        |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Web    | Better Auth session cookie (set by the sign-in endpoints).                                                                                                                                                            |
+| Native | `Authorization: Bearer <token>` (Better Auth `bearer` plugin). The token is returned in the `set-auth-token` response header of every successful sign-in call. Store it in the Keychain / EncryptedSharedPreferences. |
 
 ### Sign-in flows
 
 All sign-in calls return `{ "user": User, ... }` plus the `set-auth-token` header.
 
-| Method | Calls |
-| ------ | ----- |
-| Email one-time code | `POST /api/auth/email-otp/send-verification-otp` `{ "email", "type": "sign-in" }` → then `POST /api/auth/sign-in/email-otp` `{ "email", "otp" }` |
-| Google (native) | Get an ID token with Google Sign-In / Credential Manager, then `POST /api/auth/sign-in/social` `{ "provider": "google", "idToken": { "token": "<id token>" } }` |
-| Apple (native) | Get an identity token with `ASAuthorizationAppleIDProvider`, then `POST /api/auth/sign-in/social` `{ "provider": "apple", "idToken": { "token": "<identity token>", "nonce": "<raw nonce>" } }` |
+| Method                                                             | Calls                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Email one-time code                                                | `POST /api/auth/email-otp/send-verification-otp` `{ "email", "type": "sign-in" }` → then `POST /api/auth/sign-in/email-otp` `{ "email", "otp" }`                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Google (native)                                                    | Get an ID token with Google Sign-In / Credential Manager, then `POST /api/auth/sign-in/social` `{ "provider": "google", "idToken": { "token": "<id token>" } }`                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Apple (native)                                                     | Get an identity token with `ASAuthorizationAppleIDProvider`, then `POST /api/auth/sign-in/social` `{ "provider": "apple", "idToken": { "token": "<identity token>", "nonce": "<raw nonce>" } }`                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | Apple / Google (web flow from a native app, e.g. Apple on Android) | Make a random `code_verifier` (43–128 chars) and keep it in the app. Open `GET /api/v1/auth/native/:provider/start?code_challenge=<base64url(SHA-256(code_verifier))>` in a Custom Tab / browser sheet → the server redirects to `availabliss://auth/callback?code=<one-time code>` (or `?error=`) → `POST /api/v1/auth/native/exchange` `{ "code", "code_verifier" }` → `{ "token" }`. Codes are single-use (a wrong verifier also spends one) and expire after 2 minutes. The callback only issues a code to the browser that went through `start` (a signed httpOnly cookie), for the session that sign-in created. |
-| Google / Apple (web) | `POST /api/auth/sign-in/social` `{ "provider", "callbackURL": "/app" }` → redirect to the returned `url` |
-| Passkey | `GET /api/auth/passkey/generate-authenticate-options` → platform WebAuthn assertion → `POST /api/auth/passkey/verify-authentication` `{ "response": <AuthenticationResponseJSON> }` |
-| Add a passkey (signed in) | `GET /api/auth/passkey/generate-register-options` → platform attestation → `POST /api/auth/passkey/verify-registration` `{ "response": <RegistrationResponseJSON>, "name"? }` |
-| Sign out | `POST /api/auth/sign-out` |
+| Google / Apple (web)                                               | `POST /api/auth/sign-in/social` `{ "provider", "callbackURL": "/app" }` → redirect to the returned `url`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Passkey                                                            | `GET /api/auth/passkey/generate-authenticate-options` → platform WebAuthn assertion → `POST /api/auth/passkey/verify-authentication` `{ "response": <AuthenticationResponseJSON> }`                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Add a passkey (signed in)                                          | `GET /api/auth/passkey/generate-register-options` → platform attestation → `POST /api/auth/passkey/verify-registration` `{ "response": <RegistrationResponseJSON>, "name"? }`                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Sign out                                                           | `POST /api/auth/sign-out`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 
 ### Linking Apple / Google to an account
 
@@ -91,7 +91,11 @@ from the `APPLE_TEAM_ID`, `IOS_BUNDLE_ID`, `ANDROID_PACKAGE` and
 Non-2xx responses have the body:
 
 ```json
-{ "message": "Human readable message", "code": "validation_error", "issues": [ { "path": "name", "message": "Required" } ] }
+{
+  "message": "Human readable message",
+  "code": "validation_error",
+  "issues": [{ "path": "name", "message": "Required" }]
+}
 ```
 
 `code` is one of `unauthorized` (401), `upgrade_required` (402), `forbidden` (403),
@@ -114,16 +118,16 @@ Over a limit the response is `429` with `code: "rate_limited"`, a readable `mess
 
 `Requirement.length` picks the shape of a candidate slot:
 
-| UI preset | Requirement |
-| --------- | ----------- |
-| 2 hours / 4 hours | `{ "type": "duration", "minutes": 120 }`, `window` = when it may happen (e.g. `08:00`–`23:00`) |
-| An evening from 6 | `{ "type": "days", "count": 1 }`, `window: { "from": "18:00", "to": "23:59" }` |
-| One day | `{ "type": "days", "count": 1 }`, `window: null` |
-| A weekend | `{ "type": "span", "startDay": 4, "startTime": "18:00", "endDay": 6, "endTime": "23:59", "weeksLater": 0 }` |
-| Tue → Thu | `{ "type": "span", "startDay": 1, "startTime": "00:00", "endDay": 3, "endTime": "23:59", "weeksLater": 0 }` |
-| Tue → following Thu | as above with `"weeksLater": 1` |
-| Tue → Thu 3 weeks later | as above with `"weeksLater": 3` (up to 4) |
-| A week | `{ "type": "days", "count": 7 }` |
+| UI preset               | Requirement                                                                                                 |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------- |
+| 2 hours / 4 hours       | `{ "type": "duration", "minutes": 120 }`, `window` = when it may happen (e.g. `08:00`–`23:00`)              |
+| An evening from 6       | `{ "type": "days", "count": 1 }`, `window: { "from": "18:00", "to": "23:59" }`                              |
+| One day                 | `{ "type": "days", "count": 1 }`, `window: null`                                                            |
+| A weekend               | `{ "type": "span", "startDay": 4, "startTime": "18:00", "endDay": 6, "endTime": "23:59", "weeksLater": 0 }` |
+| Tue → Thu               | `{ "type": "span", "startDay": 1, "startTime": "00:00", "endDay": 3, "endTime": "23:59", "weeksLater": 0 }` |
+| Tue → following Thu     | as above with `"weeksLater": 1`                                                                             |
+| Tue → Thu 3 weeks later | as above with `"weeksLater": 3` (up to 4)                                                                   |
+| A week                  | `{ "type": "days", "count": 7 }`                                                                            |
 
 A slot "works" when every **synced** member is free for the whole slot. With a `quorum` (or optional
 members), it works when at least `quorum` of the synced, non-optional members are free; such slots
@@ -412,21 +416,21 @@ them:
 `GET /api/v1/live` 🔒 is a Server-Sent Events stream covering every group the user belongs to.
 Each event is `data: <LiveEvent json>\n\n`. Payloads by type:
 
-| Type | Payload |
-| ---- | ------- |
-| `message.created` | `Message` |
-| `message.updated` | `Message` (edited or deleted; `receipt` is null, so keep your own) |
-| `message.receipts` | `{ userId, state, receipts: { messageId, delivered, seen, recipients, seenBy }[] }` (the newest 500 changed messages; all of them are marked) |
-| `message.reactions` | `{ messageId, reactions: MessageReaction[] }` |
-| `poll.updated` | `Poll` |
-| `proposal.created`, `proposal.updated` | `Proposal` |
-| `proposal.confirmed` | `{ proposal: Proposal, event: GroupEvent }` |
-| `event.changed` | `GroupEvent`, or `{ id, deleted: true }` |
-| `group.updated` | `Group` (each member gets it with their own `role`) |
-| `member.changed` | `Member`, or `{ userId, removed: true }` |
-| `availability.changed` | `{ userId }`: refetch availability |
-| `notification.created` | `AppNotification` |
-| `blocks.changed` | `{ blockedUserIds: string[] }`: only to you, after you block or unblock someone (any device) |
+| Type                                   | Payload                                                                                                                                       |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `message.created`                      | `Message`                                                                                                                                     |
+| `message.updated`                      | `Message` (edited or deleted; `receipt` is null, so keep your own)                                                                            |
+| `message.receipts`                     | `{ userId, state, receipts: { messageId, delivered, seen, recipients, seenBy }[] }` (the newest 500 changed messages; all of them are marked) |
+| `message.reactions`                    | `{ messageId, reactions: MessageReaction[] }`                                                                                                 |
+| `poll.updated`                         | `Poll`                                                                                                                                        |
+| `proposal.created`, `proposal.updated` | `Proposal`                                                                                                                                    |
+| `proposal.confirmed`                   | `{ proposal: Proposal, event: GroupEvent }`                                                                                                   |
+| `event.changed`                        | `GroupEvent`, or `{ id, deleted: true }`                                                                                                      |
+| `group.updated`                        | `Group` (each member gets it with their own `role`)                                                                                           |
+| `member.changed`                       | `Member`, or `{ userId, removed: true }`                                                                                                      |
+| `availability.changed`                 | `{ userId }`: refetch availability                                                                                                            |
+| `notification.created`                 | `AppNotification`                                                                                                                             |
+| `blocks.changed`                       | `{ blockedUserIds: string[] }`: only to you, after you block or unblock someone (any device)                                                  |
 
 When a group is deleted, each member gets `member.changed` with their own `{ userId, removed: true }`,
 as if they'd been removed. Deleting an account sends the remaining members of each of its groups
@@ -460,6 +464,11 @@ sends no push.
 role.") or `owner` ("You're now the owner. Sam Taylor left and handed the group to you.", when the
 owner leaves). `title` is the group's name; it opens the group. Nobody is told about a change to
 their own role, or a "change" to the role they already have.
+
+`moderation` is a message from the Availabliss team, with no group: what happened to a report you
+made ("Thanks for your report"; it never says what was done), or a warning about something you
+shared. It always pushes (no category turns it off) and is also emailed in full; `body` is cut at
+400 characters. Opening it needn't go anywhere.
 
 **Reminders** (`kind: 'reminder'`): a job every 5 minutes sends, once each, a push and Activity item
 the day before a confirmed plan (24 hours ahead; 09:00 the day before for all-day plans, in the
@@ -496,10 +505,10 @@ Android notification channel id = `kind`. Apps register their APNs / FCM token w
 
 `availabliss://` (native) and `https://<host>/` (universal / app links):
 
-| Link | Opens |
-| ---- | ----- |
-| `/invite/:token` | Invite acceptance |
-| `/app/groups/:id` | Group calendar |
-| `/app/groups/:id/chat` | Group chat |
-| `/app/proposals/:id` | Proposal |
+| Link                      | Opens                                                                                                                        |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `/invite/:token`          | Invite acceptance                                                                                                            |
+| `/app/groups/:id`         | Group calendar                                                                                                               |
+| `/app/groups/:id/chat`    | Group chat                                                                                                                   |
+| `/app/proposals/:id`      | Proposal                                                                                                                     |
 | `availabliss://calendars` | Calendar settings (OAuth return: `?complete=<code>` to finish with `POST /calendars/oauth/:provider/complete`, or `?error=`) |

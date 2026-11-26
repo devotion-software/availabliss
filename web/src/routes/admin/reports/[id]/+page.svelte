@@ -12,6 +12,8 @@
 	const m = $derived(r.snapshot.message);
 
 	let note = $state('');
+	let warning = $state((() => data.defaultWarning)());
+	let tellReporter = $state(true);
 	let busy = $state<string | null>(null);
 
 	const when = (iso: string) =>
@@ -19,7 +21,9 @@
 
 	const CONFIRM: Record<string, string> = {
 		deleteMessage: 'Delete this message for everyone in the group?',
-		suspend: 'Suspend this account? They are signed out everywhere and can’t sign in until you unsuspend them.'
+		suspend: 'Suspend this account? They are signed out everywhere and can’t sign in until you unsuspend them.',
+		warn: 'Send this warning? They get it in Activity, as a push and by email.',
+		deleteAccount: 'Delete this account and all its data for good? This can’t be undone.'
 	};
 
 	/** Confirms the destructive ones, shows the result as a toast, then reloads the report and counts. */
@@ -33,6 +37,7 @@
 				toasts.success(String(result.data?.done ?? 'Done'));
 				note = '';
 				await invalidateAll();
+				if (name === 'deleteAccount') warning = data.defaultWarning;
 			} else if (result.type === 'failure') {
 				toasts.error(String(result.data?.error ?? 'That didn’t work'));
 			} else if (result.type === 'error') {
@@ -106,6 +111,24 @@
 	</section>
 {/if}
 
+{#if data.context.length > 1}
+	<section class="glass box" aria-labelledby="context-title">
+		<h2 id="context-title">Around it in the chat</h2>
+		<ol class="context">
+			{#each data.context as c (c.id)}
+				<li class:reported={c.reported} class:gone={c.deleted}>
+					<span class="ctx-who">{c.authorName ?? 'Group update'}</span>
+					<span class="ctx-text">{c.text}</span>
+					<span class="ctx-when">
+						{new Date(c.createdAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+					</span>
+				</li>
+			{/each}
+		</ol>
+		<p class="muted small">As the chat is now, so edits and deletions show.</p>
+	</section>
+{/if}
+
 {#if r.details}
 	<section class="glass box" aria-labelledby="details-title">
 		<h2 id="details-title">What the reporter said</h2>
@@ -125,10 +148,18 @@
 
 <section class="glass box actions" aria-labelledby="actions-title">
 	<h2 id="actions-title">{r.status === 'open' ? 'Act on it' : 'More'}</h2>
-	{#if r.status === 'open'}
-		<form id="act" method="POST" use:enhance={submit}>
+	<form id="act" method="POST" use:enhance={submit}>
+		{#if r.status === 'open'}
 			<TextField label="Note (what you did, or why it's fine)" name="note" bind:value={note} multiline rows={2} maxlength={2000} />
-		</form>
+			{#if r.reporter}
+				<label class="check">
+					<input type="checkbox" name="tellReporter" bind:checked={tellReporter} />
+					Tell {r.reporter.name} what happened (in Activity and by email, without the details)
+				</label>
+			{/if}
+		{/if}
+	</form>
+	{#if r.status === 'open'}
 		<div class="buttons">
 			<Button type="submit" form="act" formaction="?/dismiss" variant="secondary" loading={busy === 'dismiss'}>Dismiss, nothing wrong</Button>
 			<Button type="submit" form="act" formaction="?/resolve" variant="secondary" loading={busy === 'resolve'}>Close as handled</Button>
@@ -139,9 +170,7 @@
 				<Button type="submit" form="act" formaction="?/suspend" variant="destructive" loading={busy === 'suspend'}>Suspend {r.reported.name}</Button>
 			{/if}
 		</div>
-		<p class="muted small">
-			“Close as handled” needs a note, e.g. that you contacted them. Deleting the message or suspending also closes the report.
-		</p>
+		<p class="muted small">“Close as handled” needs a note, e.g. that you contacted them. Every other action also closes the report.</p>
 	{:else}
 		<form method="POST" action="?/reopen" use:enhance={submit}>
 			<Button type="submit" variant="secondary" loading={busy === 'reopen'}>Reopen the report</Button>
@@ -155,6 +184,28 @@
 		</form>
 	{/if}
 </section>
+
+{#if r.reported}
+	<section class="glass box" aria-labelledby="warn-title">
+		<h2 id="warn-title">Warn {r.reported.name}</h2>
+		<p class="muted small">From “the Availabliss team”, in their Activity, as a push and by email. They aren’t told who reported them.</p>
+		<TextField label="Warning" hideLabel name="warning" form="act" bind:value={warning} multiline rows={3} maxlength={2000} />
+		<div class="buttons">
+			<Button type="submit" form="act" formaction="?/warn" variant="warn" loading={busy === 'warn'}>Send warning</Button>
+		</div>
+	</section>
+
+	<section class="glass box danger-zone" aria-labelledby="delete-title">
+		<h2 id="delete-title">Delete {r.reported.name}’s account</h2>
+		<p class="muted small">
+			Deletes the account and its data as if they’d done it themselves: they leave every group, groups they own pass to someone else, and their
+			messages stay as from a deleted account. For repeated or serious abuse; suspending can be undone, this can’t.
+		</p>
+		<div class="buttons">
+			<Button type="submit" form="act" formaction="?/deleteAccount" variant="destructive" loading={busy === 'deleteAccount'}>Delete account</Button>
+		</div>
+	</section>
+{/if}
 
 {#if r.others.length}
 	<section class="glass box" aria-labelledby="others-title">
@@ -260,6 +311,56 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 8px;
+	}
+	.check {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		margin-top: 8px;
+		font-size: 14px;
+	}
+	.context {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+	}
+	.context li {
+		display: grid;
+		grid-template-columns: 140px 1fr auto;
+		gap: 10px;
+		padding: 6px 10px;
+		border-radius: 10px;
+		font-size: 14px;
+	}
+	.context li.reported {
+		background: var(--accent-soft);
+		font-weight: 600;
+	}
+	.context li.gone .ctx-text {
+		font-style: italic;
+		color: var(--muted);
+	}
+	.ctx-who {
+		font-weight: 600;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.ctx-text {
+		word-break: break-word;
+	}
+	.ctx-when {
+		font-size: 12px;
+		color: var(--muted);
+	}
+	@media (max-width: 639px) {
+		.context li {
+			grid-template-columns: 1fr;
+			gap: 2px;
+		}
 	}
 	.actions form + form {
 		margin-top: 6px;

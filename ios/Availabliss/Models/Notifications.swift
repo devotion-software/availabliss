@@ -18,6 +18,8 @@ struct AppNotification: Decodable, Sendable, Identifiable, Equatable {
         /// Before a plan: `data.reminder` is `day` or `hour` (a confirmed plan, `data.eventId`, plus
         /// `data.proposalId` when it came from one) or `reply` (an open proposal you haven't answered).
         case reminder
+        /// A message from the Availabliss team (an outcome of your report, or a warning), with no group.
+        case moderation
         case unknown
 
         init(from decoder: Decoder) throws {

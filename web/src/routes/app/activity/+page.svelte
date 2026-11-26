@@ -46,7 +46,8 @@
 		message: 'chat',
 		'event.created': 'calendar-plus',
 		'role.changed': 'shield',
-		reminder: 'clock'
+		reminder: 'clock',
+		moderation: 'flag'
 	};
 
 	// Opening Activity marks everything read, and so does anything new arriving while

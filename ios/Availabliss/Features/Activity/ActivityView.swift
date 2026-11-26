@@ -294,6 +294,7 @@ private struct NotificationRow: View {
         case .eventCreated: "calendar.badge.plus"
         case .roleChanged: "checkmark.shield"
         case .reminder: "alarm"
+        case .moderation: "flag"
         case .unknown: "bell"
         }
     }
