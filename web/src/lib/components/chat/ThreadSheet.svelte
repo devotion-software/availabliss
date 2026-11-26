@@ -4,7 +4,9 @@
 	import { ReplyThread } from '#lib/client/reply-thread.svelte';
 	import { useFormat } from '#lib/client/format';
 	import { memberMap } from '#lib/client/members';
-	import { canReplyTo, replyAuthorName, replySnippet, replyingTo } from '#lib/client/chat-messages';
+	import { canReplyTo, canReport, isFromBlocked, replyAuthorName, replySnippet, replyingTo } from '#lib/client/chat-messages';
+	import { blocked, BLOCKED_MESSAGE, BLOCKED_QUOTE } from '#lib/client/moderation.svelte';
+	import ReportSheet, { type ReportTarget } from '#lib/components/moderation/ReportSheet.svelte';
 	import Sheet from '#lib/components/ui/Sheet.svelte';
 	import Spinner from '#lib/components/ui/Spinner.svelte';
 	import MessageBubble, { type BubbleQuote } from './MessageBubble.svelte';
@@ -80,13 +82,15 @@
 				first: !sameRun(prev, m),
 				last: !sameRun(m, next),
 				mine: m.authorId === meId,
+				hidden: isFromBlocked(m, blocked.ids),
 				quote: m.replyTo && !m.deleted ? quoteFor(m.replyTo) : null
 			};
 		});
 	});
 
 	function quoteFor(r: NonNullable<Message['replyTo']>): BubbleQuote {
-		return { id: r.id, name: replyAuthorName(r, meId, members), snippet: replySnippet(r), deleted: r.deleted };
+		const gone = blocked.has(r.authorId);
+		return { id: r.id, name: replyAuthorName(r, meId, members), snippet: gone ? BLOCKED_QUOTE : replySnippet(r), deleted: r.deleted || gone };
 	}
 
 	const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -115,6 +119,14 @@
 		menuAnchor = anchor;
 	}
 
+	let reportOpen = $state(false);
+	let reportTarget = $state<ReportTarget | null>(null);
+	function report(m: Message) {
+		if (!m.authorId) return;
+		reportTarget = { kind: 'message', messageId: m.id, userId: m.authorId, name: members.get(m.authorId)?.name ?? 'them' };
+		reportOpen = true;
+	}
+
 	const count = $derived(rt?.messages.length ?? 0);
 	const menuCurrent = $derived(menuMessage ? (rt?.messages.find((m) => m.id === menuMessage!.id) ?? menuMessage) : null);
 </script>
@@ -135,7 +147,9 @@
 			{@const m = item.m}
 			{#if item.divider}<span class="divider">{item.divider}</span>{/if}
 			<div class="item" class:tight={!item.first} class:highlight={highlighted === m.id} data-thread-message={m.id}>
-				{#if m.kind === 'poll' && m.poll}
+				{#if item.hidden}
+					<p class="blocked-row" role="note">{BLOCKED_MESSAGE}</p>
+				{:else if m.kind === 'poll' && m.poll}
 					<div class="poll-line" class:mine={item.mine}>
 						<PollCard
 							poll={m.poll}
@@ -167,7 +181,7 @@
 						onquote={(id) => flash(id)}
 					/>
 				{/if}
-				{#if m.reactions?.length && !m.deleted}
+				{#if m.reactions?.length && !m.deleted && !item.hidden}
 					<Reactions
 						reactions={m.reactions}
 						{meId}
@@ -205,11 +219,24 @@
 	onclose={() => (menuAnchor = null)}
 	onreply={menuMessage && canReplyTo(menuMessage) ? () => menuMessage && rt?.pick(menuMessage) : undefined}
 	onshowinchat={() => menuMessage && onshowinchat(menuMessage.id)}
+	onreport={menuMessage && canReport(menuMessage, meId) ? () => menuMessage && report(menuMessage) : undefined}
 	onreact={menuCurrent && canReact(menuCurrent) ? (emoji) => menuCurrent && rt?.react(menuCurrent, emoji) : undefined}
 	reacted={menuCurrent ? myReaction(menuCurrent.reactions, meId) : null}
 />
 
+<ReportSheet bind:open={reportOpen} target={reportTarget} />
+
 <style>
+	.blocked-row {
+		align-self: flex-start;
+		margin: 0 0 0 40px;
+		padding: 8px 14px;
+		border-radius: 18px;
+		border: 1px dashed var(--line);
+		font-size: 13px;
+		font-style: italic;
+		color: var(--muted);
+	}
 	/* Scrolls on its own, so the title and the composer stay put. */
 	.thread {
 		flex: 1;

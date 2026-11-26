@@ -54,6 +54,29 @@ export async function sendNudgeEmail(p: { email: string; groupName: string; url:
 	});
 }
 
+/** Tells the operator about a report of a message or a person (to act on within 24 hours). */
+export async function sendReportEmail(
+	to: string,
+	p: { reporter: string; reported: string; group: string | null; reason: string; details: string | null; content: string | null; id: string }
+) {
+	const rows: [string, string | null][] = [
+		['Reported', p.reported],
+		['By', p.reporter],
+		['Group', p.group],
+		['Reason', p.reason],
+		['Details', p.details],
+		['Message', p.content],
+		['Report id', p.id]
+	];
+	const shown = rows.filter((r): r is [string, string] => !!r[1]);
+	await deliver({
+		to,
+		subject: `Report: ${p.reported} (${p.reason})`,
+		html: layout(shown.map(([k, v]) => `<p style="${P}"><strong>${escapeHtml(k)}:</strong> ${escapeHtml(v)}</p>`).join('')),
+		text: shown.map(([k, v]) => `${k}: ${v}`).join('\n')
+	});
+}
+
 /** `count` ("3 of 4 can make it") when it was confirmed before everyone accepted. */
 export async function sendConfirmedEmail(p: { email: string; groupName: string; when: string; url: string; count?: string | null }) {
 	const group = escapeHtml(p.groupName);

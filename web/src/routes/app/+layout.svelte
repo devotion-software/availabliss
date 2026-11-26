@@ -5,6 +5,7 @@
 	import { live, type LivePayloads } from '#lib/client/live.svelte';
 	import { activity } from '#lib/client/activity.svelte';
 	import { unread } from '#lib/client/unread.svelte';
+	import { blocked } from '#lib/client/moderation.svelte';
 	import { newGroupSheet, upgradeSheet } from '#lib/client/ui-state.svelte';
 	import Orbs from '#lib/components/ui/Orbs.svelte';
 	import TabBar from '#lib/components/ui/TabBar.svelte';
@@ -47,13 +48,27 @@
 	});
 	$effect(() => activity.listen());
 
+	// Who you've blocked, for collapsing their messages; kept current from your other devices.
+	$effect(() => {
+		void data.user.id;
+		blocked.load().catch(() => {});
+		const off = blocked.listen();
+		const offReconnect = live.onReconnect(() => blocked.load().catch(() => {}));
+		return () => {
+			off();
+			offReconnect();
+		};
+	});
+
 	// Unread chat counts: server counts from each groups load, patched by live chat events.
 	$effect.pre(() => unread.seed(data.groups));
 	$effect(() => {
 		const me = data.user.id;
 		return live.on(['message.created', 'message.receipts'], (e) => {
-			if (e.type === 'message.created') unread.onMessage(e.payload as LivePayloads['message.created'], me);
-			else unread.onReceipts(e.groupId, e.payload as LivePayloads['message.receipts'], me);
+			if (e.type === 'message.created') {
+				const message = e.payload as LivePayloads['message.created'];
+				if (!blocked.has(message.authorId)) unread.onMessage(message, me);
+			} else unread.onReceipts(e.groupId, e.payload as LivePayloads['message.receipts'], me);
 		});
 	});
 

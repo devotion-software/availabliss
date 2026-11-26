@@ -205,6 +205,7 @@ extension ActivityView {
 private struct ChatRow: View {
     let chat: ChatSummary
     let me: String?
+    @Environment(AppModel.self) private var app
     @Environment(\.theme) private var theme
 
     var body: some View {
@@ -221,7 +222,7 @@ private struct ChatRow: View {
                     }
                 }
                 HStack(alignment: .top) {
-                    Text(chat.lastMessage?.preview(me: me) ?? "No messages yet. Say hello!")
+                    Text(chat.lastMessage?.preview(me: me, blocked: app.blocks.ids) ?? "No messages yet. Say hello!")
                         .bodyFont(13, relativeTo: .subheadline)
                         .foregroundStyle(theme.muted)
                         .lineLimit(2)

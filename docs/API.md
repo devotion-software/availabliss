@@ -384,6 +384,29 @@ the conflicts endpoint, and let its creator propose the winner. Only the poll's 
 (while open) or close it. When editing, an option with an `id` keeps its votes, one without is new,
 and one left out goes with its votes; switching to pick-one keeps each person's first pick.
 
+### Reporting and blocking
+
+Needed for the stores' rules on user-generated content (App Store guideline 1.2), so every app has
+them:
+
+- **Report a message**: in a message's menu, for anyone else's text message, poll or shared place
+  (not your own, group updates or deleted messages). **Report a person**: from a member's actions in
+  a group's member list. Both `POST /reports` with a `reason` (`spam`, `harassment`,
+  `inappropriate`, `impersonation`, `other`), optional `details` (up to 1000 characters) and
+  `block: true` to block them in the same step. The server keeps a snapshot of the message (text,
+  attachment names and storage keys, place) and emails the team (`REPORTS_EMAIL`) to act on it
+  within 24 hours. 20 reports an hour.
+- **Block**: `PUT /me/blocked/:userId` for someone you share a group with; `DELETE` unblocks, and
+  `GET /me/blocked` lists them (Settings → Blocked people, with Unblock). Blocking doesn't remove
+  anyone from a group. In your apps, their messages show as a collapsed "Message from someone you
+  blocked" row with no content (a quote of one says "Blocked message"), and the member list shows
+  them as blocked. The server leaves their messages and files out of your chat search and Photos and
+  files (`GET /groups/:id/messages/search`, `GET /groups/:id/attachments`). Their chat messages, reactions and nudges no longer push you, add to your
+  Activity or email you. Everything else in a shared group (proposals, plans, availability) is
+  unchanged, because the group still plans together. The apps load `GET /me/blocked` at sign-in and
+  keep it current from `blocks.changed`; an older server answers `404`, which means nobody is
+  blocked.
+
 ## Live updates
 
 `GET /api/v1/live` 🔒 is a Server-Sent Events stream covering every group the user belongs to.
@@ -403,6 +426,7 @@ Each event is `data: <LiveEvent json>\n\n`. Payloads by type:
 | `member.changed` | `Member`, or `{ userId, removed: true }` |
 | `availability.changed` | `{ userId }`: refetch availability |
 | `notification.created` | `AppNotification` |
+| `blocks.changed` | `{ blockedUserIds: string[] }`: only to you, after you block or unblock someone (any device) |
 
 When a group is deleted, each member gets `member.changed` with their own `{ userId, removed: true }`,
 as if they'd been removed. Deleting an account sends the remaining members of each of its groups

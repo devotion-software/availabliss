@@ -9,7 +9,9 @@
 	import EmptyState from '#lib/components/ui/EmptyState.svelte';
 	import MessageBubble, { type BubbleQuote } from './MessageBubble.svelte';
 	import Icon from '#lib/components/ui/Icon.svelte';
-	import { replyAuthorName, replySnippet } from '#lib/client/chat-messages';
+	import { canReport, isFromBlocked, replyAuthorName, replySnippet } from '#lib/client/chat-messages';
+	import { blocked, BLOCKED_MESSAGE, BLOCKED_QUOTE } from '#lib/client/moderation.svelte';
+	import ReportSheet, { type ReportTarget } from '#lib/components/moderation/ReportSheet.svelte';
 	import PollCard from './PollCard.svelte';
 	import PollComposerSheet from './PollComposerSheet.svelte';
 	import type { Poll } from '#lib/types';
@@ -54,6 +56,13 @@
 	let highlightTimer: ReturnType<typeof setTimeout> | undefined;
 	let confirmOpen = $state(false);
 	let deleting = $state<Message | null>(null);
+	let reportOpen = $state(false);
+	let reportTarget = $state<ReportTarget | null>(null);
+	function report(m: Message) {
+		if (!m.authorId) return;
+		reportTarget = { kind: 'message', messageId: m.id, userId: m.authorId, name: members.get(m.authorId)?.name ?? 'them' };
+		reportOpen = true;
+	}
 
 	// "Propose this" on a date poll's leading time: the propose sheet with it filled in. Proposing
 	// closes your own poll (only its author can).
@@ -126,6 +135,7 @@
 	const quoteCache = $derived.by(() => {
 		void members;
 		void meId;
+		void blocked.ids;
 		return new WeakMap<NonNullable<Message['replyTo']>, BubbleQuote>();
 	});
 	function cachedQuote(r: NonNullable<Message['replyTo']>): BubbleQuote {
@@ -138,6 +148,7 @@
 	}
 	const items = $derived.by(() => {
 		const list = thread.messages;
+		const hidden = blocked.ids;
 		// The read receipt sits under your newest text or poll (not a deleted one).
 		const lastMine = list.findLastIndex((m) => m.authorId === meId && !m.deleted && (m.kind === 'text' || m.kind === 'poll'));
 		const days = list.map((m) => dayOf(m.createdAt));
@@ -151,6 +162,7 @@
 				x.kind === 'text' &&
 				y.kind === 'text' &&
 				x.authorId === y.authorId &&
+				!isFromBlocked(x, hidden) &&
 				days[a] === days[b] &&
 				Math.abs(times[b] - times[a]) < RUN_GAP_MS
 			);
@@ -162,6 +174,8 @@
 			last: !joins(i, i + 1),
 			mine: m.authorId === meId,
 			receipt: i === lastMine,
+			// From someone you blocked: collapsed, without its content.
+			hidden: isFromBlocked(m, hidden),
 			quote: m.replyTo && !m.deleted ? cachedQuote(m.replyTo) : null
 		}));
 	});
@@ -233,7 +247,8 @@
 	}
 
 	function quoteFor(r: NonNullable<Message['replyTo']>): BubbleQuote {
-		return { id: r.id, name: replyAuthorName(r, meId, members), snippet: replySnippet(r), deleted: r.deleted };
+		const gone = blocked.has(r.authorId);
+		return { id: r.id, name: replyAuthorName(r, meId, members), snippet: gone ? BLOCKED_QUOTE : replySnippet(r), deleted: r.deleted || gone };
 	}
 
 	/** Scrolls to a message (when it's loaded) and flashes it. */
@@ -325,6 +340,8 @@
 						<ConfirmedBanner message={m} {compact} />
 					{:else if m.kind === 'system'}
 						<p class="system">{m.body}</p>
+					{:else if item.hidden}
+						<p class="blocked-row" role="note">{BLOCKED_MESSAGE}</p>
 					{:else if m.kind === 'poll' && m.poll}
 						<div class="poll-line" class:mine={item.mine}>
 							<PollCard
@@ -387,7 +404,7 @@
 							onquote={() => (threadFor = m.id)}
 						/>
 					{/if}
-					{#if m.reactions?.length && m.kind !== 'system' && !m.deleted}
+					{#if m.reactions?.length && m.kind !== 'system' && !m.deleted && !item.hidden}
 						<Reactions
 							reactions={m.reactions}
 							{meId}
@@ -434,9 +451,12 @@
 	onthread={menuMessage && inThread(menuMessage) ? () => menuMessage && (threadFor = menuMessage.id) : undefined}
 	onedit={menuMessage && thread.canEdit(menuMessage) ? () => menuMessage && thread.startEdit(menuMessage) : undefined}
 	ondelete={menuMessage && thread.canModify(menuMessage) ? () => menuMessage && confirmDelete(menuMessage) : undefined}
+	onreport={menuMessage && canReport(menuMessage, meId) ? () => menuMessage && report(menuMessage) : undefined}
 	onreact={menuCurrent && thread.canReact(menuCurrent) ? (emoji) => menuCurrent && thread.react(menuCurrent, emoji) : undefined}
 	reacted={menuCurrent ? myReaction(menuCurrent.reactions, meId) : null}
 />
+
+<ReportSheet bind:open={reportOpen} target={reportTarget} />
 
 <ConfirmSheet
 	bind:open={confirmOpen}
@@ -586,6 +606,16 @@
 		max-width: 90%;
 		text-align: center;
 		font-size: 12px;
+		color: var(--muted);
+	}
+	.blocked-row {
+		align-self: flex-start;
+		margin: 0 0 0 40px;
+		padding: 8px 14px;
+		border-radius: 18px;
+		border: 1px dashed var(--line);
+		font-size: 13px;
+		font-style: italic;
 		color: var(--muted);
 	}
 	.sentinel {

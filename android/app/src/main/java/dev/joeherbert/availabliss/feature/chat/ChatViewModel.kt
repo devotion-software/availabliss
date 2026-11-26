@@ -12,6 +12,7 @@ import dev.joeherbert.availabliss.core.data.ChatRepository
 import dev.joeherbert.availabliss.core.data.EventsRepository
 import dev.joeherbert.availabliss.core.data.FoundPlace
 import dev.joeherbert.availabliss.core.data.GroupsRepository
+import dev.joeherbert.availabliss.core.data.ModerationRepository
 import dev.joeherbert.availabliss.core.data.PlaceSearch
 import dev.joeherbert.availabliss.core.data.ProposalsRepository
 import dev.joeherbert.availabliss.core.data.UserRepository
@@ -21,7 +22,9 @@ import dev.joeherbert.availabliss.core.network.model.Attachment
 import dev.joeherbert.availabliss.core.network.model.MessageLocation
 import dev.joeherbert.availabliss.core.share.ShareInbox
 import dev.joeherbert.availabliss.feature.common.AddToCalendarDelegate
+import dev.joeherbert.availabliss.feature.common.MemberDirectory
 import dev.joeherbert.availabliss.feature.proposal.ProposalPrefill
+import dev.joeherbert.availabliss.feature.report.ReportTarget
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -57,6 +60,7 @@ class ChatViewModel @Inject constructor(
     places: PlaceSearch,
     liveEvents: LiveEvents,
     shareInbox: ShareInbox,
+    moderation: ModerationRepository,
 ) : ViewModel() {
 
     private val groupId = savedStateHandle.get<String>("groupId").orEmpty()
@@ -77,6 +81,9 @@ class ChatViewModel @Inject constructor(
 
     private val meIds = users.user.map { it?.id }.distinctUntilChanged()
 
+    /** People you blocked: their messages collapse (the list rebuilds only when this changes). */
+    private val blockedIds = moderation.blockedIds
+
     /**
      * The message list (newest first), rebuilt off the main thread only when messages,
      * referenced proposals / events, the group or the signed-in user change; not when
@@ -86,10 +93,11 @@ class ChatViewModel @Inject constructor(
         // A short debounce turns the burst of card fetches when a chat opens into one rebuild.
         data.map { ItemInputs(it.group, it.messages, it.proposals, it.events, it.conflicts) }.distinctUntilChanged().debounce(24),
         meIds,
-    ) { inputs, me -> inputs.toItems(me) }.flowOn(Dispatchers.Default)
+        blockedIds,
+    ) { inputs, me, blocked -> inputs.toItems(me, blocked) }.flowOn(Dispatchers.Default)
 
     // Built off the main thread too: it runs on every change (menu, sheets, upload progress).
-    val state: StateFlow<ChatUiState> = combine(data, items, meIds, addToCalendar.state) { d, items, me, cal -> d.toUi(items, me, cal) }
+    val state: StateFlow<ChatUiState> = combine(data, items, meIds, addToCalendar.state, blockedIds) { d, items, me, cal, blocked -> d.toUi(items, me, cal, blocked) }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ChatUiState())
 
@@ -286,6 +294,17 @@ class ChatViewModel @Inject constructor(
     // region Reactions
     /** Reacts with [emoji], or takes it back if it's already yours (a double tap is ❤️). */
     fun react(messageId: String, emoji: String) = reactions.react(messageId, emoji)
+    // endregion
+
+    // region Reporting
+    /** Report… in a message's menu: the message and who sent it, for the report sheet (null if it's gone). */
+    fun reportTargetFor(messageId: String): ReportTarget? {
+        val d = data.value
+        val message = d.allMessages.firstOrNull { it.id == messageId } ?: return null
+        val authorId = message.authorId ?: return null
+        val name = MemberDirectory(d.group?.members.orEmpty(), null)[authorId]?.name ?: "Someone"
+        return ReportTarget(messageId = message.id, userId = authorId, groupId = groupId, name = name, isMessage = true)
+    }
     // endregion
 
     // region Message info

@@ -19,6 +19,7 @@ import { requireMember, roleIn } from './groups';
 import { passTitle, readWalletPass } from './wallet-pass';
 import { videoDurationSeconds } from './video-duration';
 import { isPro } from './billing';
+import { blockedIds, notByBlocked } from './moderation';
 
 type AttachmentRow = typeof messageAttachments.$inferSelect;
 
@@ -180,6 +181,8 @@ export async function listGroupMedia(
 	limit: number
 ): Promise<{ items: GroupMediaItem[]; hasMore: boolean; hasPasses?: boolean }> {
 	await requireMember(groupId, userId);
+	// Nothing sent by people you blocked (docs/API.md, Reporting and blocking).
+	const blocked = await blockedIds(userId);
 	let after: { seq: number; position: number } | null = null;
 	if (before) {
 		const [anchor] = await db
@@ -199,6 +202,7 @@ export async function listGroupMedia(
 				eq(messageAttachments.groupId, groupId),
 				inArray(messageAttachments.kind, [...MEDIA_KINDS[kind]]),
 				isNull(messages.deletedAt),
+				notByBlocked(messages.authorId, blocked),
 				after ? or(lt(messages.seq, after.seq), and(eq(messages.seq, after.seq), gt(messageAttachments.position, after.position))) : undefined
 			)
 		)
@@ -212,17 +216,24 @@ export async function listGroupMedia(
 			attachment: toAttachment(r.attachment)
 		})),
 		hasMore: rows.length > limit,
-		...(!before && { hasPasses: kind === 'passes' ? rows.length > 0 : await hasPasses(groupId) })
+		...(!before && { hasPasses: kind === 'passes' ? rows.length > 0 : await hasPasses(groupId, blocked) })
 	};
 }
 
-/** Whether a group's chat has any Wallet passes (in messages that aren't deleted). */
-async function hasPasses(groupId: string): Promise<boolean> {
+/** Whether a group's chat has any Wallet passes (in messages that aren't deleted, from people you haven't blocked). */
+async function hasPasses(groupId: string, blocked: string[]): Promise<boolean> {
 	const [row] = await db
 		.select({ id: messageAttachments.id })
 		.from(messageAttachments)
 		.innerJoin(messages, eq(messages.id, messageAttachments.messageId))
-		.where(and(eq(messageAttachments.groupId, groupId), eq(messageAttachments.kind, 'pass'), isNull(messages.deletedAt)))
+		.where(
+			and(
+				eq(messageAttachments.groupId, groupId),
+				eq(messageAttachments.kind, 'pass'),
+				isNull(messages.deletedAt),
+				notByBlocked(messages.authorId, blocked)
+			)
+		)
 		.limit(1);
 	return row !== undefined;
 }

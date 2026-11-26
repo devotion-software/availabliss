@@ -458,6 +458,26 @@ export interface MessageReaction {
 }
 
 /** A message's reactions after one changed (`PUT`/`DELETE /messages/:id/reaction`, live `message.reactions`). */
+/** Why something was reported (POST /reports). */
+export const REPORT_REASONS = ['spam', 'harassment', 'inappropriate', 'impersonation', 'other'] as const;
+export type ReportReason = (typeof REPORT_REASONS)[number];
+
+/** What POST /reports returns. */
+export interface ReportResult {
+	id: string;
+	/** True when the reported person is now blocked (`block: true`, or already blocked). */
+	blocked: boolean;
+}
+
+/** Someone you blocked (GET /me/blocked). */
+export interface BlockedUser {
+	id: string;
+	name: string;
+	username: string | null;
+	image: string | null;
+	blockedAt: string;
+}
+
 export interface MessageReactions {
 	messageId: string;
 	reactions: MessageReaction[];
@@ -660,7 +680,8 @@ export type LiveEventType =
 	| 'group.updated'
 	| 'member.changed'
 	| 'availability.changed'
-	| 'notification.created';
+	| 'notification.created'
+	| 'blocks.changed';
 
 export interface LiveEvent {
 	type: LiveEventType;

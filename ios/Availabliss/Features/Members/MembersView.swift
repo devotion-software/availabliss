@@ -9,12 +9,16 @@ struct MembersView: View {
     @State private var confirmation: Confirmation?
     /// The member whose name in the group is being changed.
     @State private var renaming: Member?
+    /// Someone being reported.
+    @State private var reporting: ReportTarget?
 
     private enum Confirmation: Identifiable {
         case remove(Member)
+        case block(Member)
         var id: String {
             switch self {
             case .remove(let member): "remove-\(member.userId)"
+            case .block(let member): "block-\(member.userId)"
             }
         }
     }
@@ -34,12 +38,18 @@ struct MembersView: View {
                 }
                 if !model.sortedMembers.isEmpty {
                     GlassList(data: model.sortedMembers, id: \.userId, header: Formatting.plural(model.sortedMembers.count, "member"), rowMinHeight: 58) { member in
-                        MemberRow(member: member, isMe: member.userId == me, canManage: canManage(member), canRename: canRename(member)) { action in
+                        MemberRow(
+                            member: member, isMe: member.userId == me, isBlocked: app.blocks.isBlocked(member.userId), canManage: canManage(member),
+                            canRename: canRename(member)
+                        ) { action in
                             switch action {
                             case .rename: renaming = member
                             case .makeAdmin: Task { await model.setRole(.admin, for: member) }
                             case .makeMember: Task { await model.setRole(.member, for: member) }
                             case .remove: confirmation = .remove(member)
+                            case .report: reporting = .person(member, groupId: model.groupId)
+                            case .block: confirmation = .block(member)
+                            case .unblock: Task { await unblock(member) }
                             }
                         }
                     }
@@ -64,16 +74,24 @@ struct MembersView: View {
         .confirmSheet(item: $confirmation) { item in
             switch item {
             case .remove(let member): "Remove \(member.name) from the group?"
+            case .block(let member): "Block \(member.name)?"
             }
         } message: { item in
             switch item {
             case .remove(let member): "\(member.firstName) will lose access to the group's plans and chat."
+            case .block:
+                "You won\u{2019}t see their messages or get notifications from them. They won\u{2019}t be told, and you\u{2019}ll both stay in your groups."
             }
         } options: { item in
             switch item {
             case .remove(let member):
                 [ConfirmOption("Remove \(member.firstName)", kind: .destructive) { Task { await model.remove(member) } }]
+            case .block(let member):
+                [ConfirmOption("Block \(member.firstName)", systemImage: "hand.raised", kind: .destructive) { Task { await block(member) } }]
             }
+        }
+        .sheet(item: $reporting) { target in
+            ReportSheet(target: target) { model.toast = $0 }
         }
         .sheet(item: $renaming) { member in
             let isMe = member.userId == me
@@ -88,6 +106,24 @@ struct MembersView: View {
     private func canManage(_ member: Member) -> Bool {
         guard member.userId != me, member.role != .owner, let role = model.group?.role else { return false }
         return role == .owner || (role == .admin && member.role == .member)
+    }
+
+    private func block(_ member: Member) async {
+        do {
+            try await app.blocks.block(member.userId)
+            model.toast = "\(member.firstName) is blocked"
+        } catch  where !error.isCancellation {
+            model.error = error.userMessage
+        } catch {}
+    }
+
+    private func unblock(_ member: Member) async {
+        do {
+            try await app.blocks.unblock(member.userId)
+            model.toast = "\(member.firstName) is unblocked"
+        } catch  where !error.isCancellation {
+            model.error = error.userMessage
+        } catch {}
     }
 
     /// Your own name in the group, or as an admin anyone's.
@@ -132,10 +168,12 @@ struct MembersView: View {
 }
 
 private struct MemberRow: View {
-    enum Action { case rename, makeAdmin, makeMember, remove }
+    enum Action { case rename, makeAdmin, makeMember, remove, report, block, unblock }
 
     let member: Member
     let isMe: Bool
+    /// You've blocked them: a "Blocked" label, and Unblock instead of Block.
+    let isBlocked: Bool
     let canManage: Bool
     let canRename: Bool
     let perform: (Action) -> Void
@@ -148,6 +186,12 @@ private struct MemberRow: View {
                 Text(isMe ? "\(member.name) (you)" : member.name).bodyFont(15, .semibold).lineLimit(1)
                 HStack(spacing: 6) {
                     Text(member.synced ? "Synced" : "Not synced yet").foregroundStyle(member.synced ? theme.muted : theme.warnInk)
+                    if isBlocked {
+                        Text("·").foregroundStyle(theme.muted).accessibilityHidden(true)
+                        Label("Blocked", systemImage: "hand.raised")
+                            .labelStyle(.titleAndIcon)
+                            .foregroundStyle(theme.warnInk)
+                    }
                     if member.nameInGroup != nil {
                         Text("·").foregroundStyle(theme.muted).accessibilityHidden(true)
                         Label("Name in this group", systemImage: "tag")
@@ -162,7 +206,7 @@ private struct MemberRow: View {
             if member.role != .member {
                 StatusPill(text: member.role.label, tone: member.role == .owner ? .indigo : .neutral)
             }
-            if canManage || canRename {
+            if canManage || canRename || !isMe {
                 Menu {
                     if canRename {
                         Button {
@@ -172,13 +216,38 @@ private struct MemberRow: View {
                         }
                     }
                     if canManage { manageActions }
+                    if !isMe { safetyActions }
                 } label: {
                     Image(systemName: "ellipsis").font(.system(size: 16, weight: .semibold)).foregroundStyle(theme.muted).frame(width: 44, height: 44)
                 }
-                .accessibilityLabel(isMe ? "Your options" : "Manage \(member.name)")
+                .accessibilityLabel(isMe ? "Your options" : "Options for \(member.name)")
             }
         }
         .accessibilityElement(children: .combine)
+    }
+
+    /// Report and block, for anyone but you.
+    @ViewBuilder private var safetyActions: some View {
+        Section {
+            Button {
+                perform(.report)
+            } label: {
+                Label("Report \(member.firstName)\u{2026}", systemImage: "exclamationmark.bubble")
+            }
+            if isBlocked {
+                Button {
+                    perform(.unblock)
+                } label: {
+                    Label("Unblock \(member.firstName)", systemImage: "hand.raised.slash")
+                }
+            } else {
+                Button(role: .destructive) {
+                    perform(.block)
+                } label: {
+                    Label("Block \(member.firstName)", systemImage: "hand.raised")
+                }
+            }
+        }
     }
 
     @ViewBuilder private var manageActions: some View {

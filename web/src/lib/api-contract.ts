@@ -153,6 +153,9 @@ export const endpoints: Endpoint[] = [
 	{ method: 'GET', path: '/me/accounts', tag: 'Me', auth: 'user', summary: 'Linked Apple / Google sign-ins', response: 'LinkedAccounts' },
 	{ method: 'POST', path: '/me/accounts/link', tag: 'Me', auth: 'user', summary: 'Link Apple / Google with a native id token', description: "Native only (web: docs/API.md, Linking). With `merge: true` the other account's groups, busy time, calendars, chats, templates and Pro move here, and it is deleted.", body: s.linkAccountSchema, response: 'LinkResult', errors: { 409: 'That sign-in has its own account (`AccountConflict`): send again with `merge: true` to merge it', 400: "The id token can't be verified (e.g. it expired while the merge prompt was open), or this provider isn't set up. Never 401, so it can't be mistaken for the session ending" }, errorShapes: { 409: 'AccountConflict' } },
 	{ method: 'POST', path: '/me/accounts/merge-intent', tag: 'Me', auth: 'user', summary: 'Web: remember a merge before signing in with the provider (sets a cookie)', description: 'Web only: sets a short-lived cookie, then sign in with the provider with `callbackURL: "/link/complete"` (docs/API.md, Linking).', body: s.mergeIntentSchema, status: 204 },
+	{ method: 'GET', path: '/me/blocked', tag: 'Moderation', auth: 'user', summary: 'Everyone you blocked', description: "Most recent first. Hide these people's messages in the chat (docs/API.md, Reporting and blocking).", response: obj({ blocked: list('BlockedUser') }) },
+	{ method: 'PUT', path: '/me/blocked/{userId}', tag: 'Moderation', auth: 'user', summary: 'Block someone', description: 'Someone you share a group with. Their messages are hidden in your apps, and their chat messages, reactions and nudges no longer push you or appear in Activity. Blocking twice changes nothing. Sends you `blocks.changed`.', status: 204, errors: { 400: 'Yourself', 404: "You don't share a group" } },
+	{ method: 'DELETE', path: '/me/blocked/{userId}', tag: 'Moderation', auth: 'user', summary: 'Unblock someone', description: "No change if they weren't blocked. Sends you `blocks.changed`.", status: 204 },
 	{ method: 'GET', path: '/me/notification-settings', tag: 'Notifications', auth: 'user', summary: 'Your notification settings', response: 'NotificationSettings' },
 	{ method: 'PATCH', path: '/me/notification-settings', tag: 'Notifications', auth: 'user', summary: 'Update your notification settings', description: 'Leaving out `quietHours.catchUp` keeps it as it was.', body: s.notificationSettingsSchema, response: 'NotificationSettings' },
 	{ method: 'GET', path: '/me/plans', tag: 'Events', auth: 'user', summary: 'Every plan across your groups', response: 'MyPlans' },
@@ -291,6 +294,7 @@ export const endpoints: Endpoint[] = [
 	{ method: 'GET', path: '/groups/{id}/messages', tag: 'Chat', auth: 'user', summary: 'A page of messages (newest last)', query: s.messagesQuerySchema, response: 'MessagePage' },
 	{
 		method: 'GET', path: '/groups/{id}/messages/search', tag: 'Chat', auth: 'user', summary: 'Search the chat (newest first)',
+		description: "Deleted messages, group updates and messages from people you blocked aren't searched.",
 		query: s.messageSearchQuerySchema, response: 'MessageSearch'
 	},
 	{
@@ -299,6 +303,7 @@ export const endpoints: Endpoint[] = [
 	},
 	{
 		method: 'GET', path: '/groups/{id}/attachments', tag: 'Chat', auth: 'user', summary: "Photos or files sent in the chat (newest first)",
+		description: "Leaves out what people you blocked sent (and `hasPasses` doesn't count their passes).",
 		query: s.groupMediaQuerySchema, response: 'GroupMediaPage'
 	},
 	{
@@ -326,6 +331,11 @@ export const endpoints: Endpoint[] = [
 		body: s.reactionSchema, response: 'MessageReactions', errors: { 409: 'The message was deleted', 400: 'A group update' }
 	},
 	{ method: 'DELETE', path: '/messages/{id}/reaction', tag: 'Chat', auth: 'user', summary: 'Take back your reaction to a message', description: "No change if you hadn't reacted.", response: 'MessageReactions' },
+	{
+		method: 'POST', path: '/reports', tag: 'Moderation', auth: 'user', summary: 'Report a message or a person',
+		description: "A message (its author is reported; not your own, a group update or a deleted message) or a person you share a group with (or blocked). A snapshot of the message is kept, and the team is emailed to act within 24 hours. With `block: true` the person is blocked too.",
+		body: s.reportSchema, status: 201, response: 'ReportResult', rateLimit: '20 / hour', errors: { 400: 'Your own message or yourself, a group update, or a deleted message', 404: 'Not found, or not in your groups' }
+	},
 	{ method: 'GET', path: '/messages/{id}/info', tag: 'Chat', auth: 'user', summary: 'Who has seen a message', response: 'MessageInfo' },
 	{ method: 'GET', path: '/messages/{id}/thread', tag: 'Chat', auth: 'user', summary: 'The thread a message is in', description: 'At most 200 messages (the earliest; `truncated` when there were more).', response: 'MessageThread' },
 	{

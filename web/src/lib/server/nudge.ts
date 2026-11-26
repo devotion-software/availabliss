@@ -6,6 +6,7 @@ import { ApiError } from './http';
 import { getGroupRow, memberIds, requireMember, usersByIds } from './groups';
 import { syncedUserIds } from './busy';
 import { notify } from './notifications';
+import { whoBlocked } from './moderation';
 import { sendNudgeEmail } from './email';
 import { env } from './env';
 
@@ -35,9 +36,12 @@ export async function nudgeUnsynced(groupId: string, userId: string): Promise<{ 
 		kind: 'nudge',
 		groupId,
 		title: group.name,
-		body: 'Add your busy times so the group can find a time that works.'
+		body: 'Add your busy times so the group can find a time that works.',
+		actorId: userId
 	});
-	const people = await usersByIds(pending);
+	// Nobody who blocked the admin nudging is emailed either.
+	const blockers = await whoBlocked(userId, pending);
+	const people = await usersByIds(pending.filter((id) => !blockers.has(id)));
 	const url = `${env.baseUrl}/app/my-time`;
 	await Promise.allSettled(people.map((p) => sendNudgeEmail({ email: p.email, groupName: group.name, url })));
 	return { nudged: pending.length };

@@ -91,6 +91,7 @@ fun YouScreen(
     onOpenRegion: () -> Unit,
     onOpenNotifications: () -> Unit,
     onSignOut: () -> Unit,
+    onOpenBlocked: () -> Unit = {},
     viewModel: YouViewModel = hiltViewModel(),
     remindersViewModel: PlanRemindersViewModel = hiltViewModel(),
     addToCalendarViewModel: AddToCalendarSettingViewModel = hiltViewModel(),
@@ -133,6 +134,7 @@ fun YouScreen(
             onOpenAppearance = onOpenAppearance,
             onOpenRegion = onOpenRegion,
             onOpenNotifications = onOpenNotifications,
+            onOpenBlocked = onOpenBlocked,
             onAddPasskey = { scope.launch { viewModel.addPasskey(context) } },
             onRemovePasskey = viewModel::askRemovePasskey,
             onLink = { provider -> scope.launch { viewModel.link(provider, context) } },
@@ -219,6 +221,7 @@ fun YouContent(
     onLink: (provider: String) -> Unit = {},
     onOpenPro: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
+    onOpenBlocked: () -> Unit = {},
     reminders: EventReminders = EventReminders.Both,
     onSelectReminders: (EventReminders) -> Unit = {},
     showsAddToCalendar: Boolean = true,
@@ -253,6 +256,8 @@ fun YouContent(
 
         GlassPanel(contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp), verticalArrangement = Arrangement.Top) {
             SettingsRow(AvIcons.Bell, "Notifications", "What sends a push, and quiet hours", onOpenNotifications)
+            RowDivider()
+            SettingsRow(AvIcons.Shield, "Blocked people", "People whose messages you don't see", onOpenBlocked)
         }
 
         PlanRemindersCard(reminders, onSelectReminders)

@@ -12,6 +12,8 @@
 	import InvitePanel from '#lib/components/members/InvitePanel.svelte';
 	import MemberActionsSheet from '#lib/components/members/MemberActionsSheet.svelte';
 	import MemberNameSheet from '#lib/components/members/MemberNameSheet.svelte';
+	import ReportSheet, { type ReportTarget } from '#lib/components/moderation/ReportSheet.svelte';
+	import { blocked } from '#lib/client/moderation.svelte';
 
 	let { data } = $props();
 
@@ -28,6 +30,10 @@
 	let removeOpen = $state(false);
 	let renaming = $state<Member | null>(null);
 	let renameOpen = $state(false);
+	let reportTarget = $state<ReportTarget | null>(null);
+	let reportOpen = $state(false);
+	let blocking = $state<Member | null>(null);
+	let blockOpen = $state(false);
 
 	const canManage = (m: Member) => admin && m.userId !== me && m.role !== 'owner';
 	// The name someone goes by here: your own, or as an admin anyone's.
@@ -38,6 +44,26 @@
 			await setMemberRole(group.id, m.userId, role);
 			toasts.success(role === 'admin' ? `${m.name} is now an admin` : `${m.name} is now a member`);
 			await invalidate('app:group');
+		} catch (err) {
+			toasts.error(err);
+		}
+	}
+
+	async function block() {
+		if (!blocking) return;
+		try {
+			await blocked.block(blocking.userId);
+			toasts.success(`${blocking.name} is blocked`);
+		} catch (err) {
+			toasts.error(err);
+			throw err;
+		}
+	}
+
+	async function unblock(m: Member) {
+		try {
+			await blocked.unblock(m.userId);
+			toasts.success(`${m.name} is unblocked`);
 		} catch (err) {
 			toasts.error(err);
 		}
@@ -82,12 +108,15 @@
 							{m.synced ? 'Synced' : 'Not synced yet'}
 						</span>
 					</div>
+					{#if m.userId !== me && blocked.has(m.userId)}
+						<StatusPill tone="neutral" icon="lock">Blocked</StatusPill>
+					{/if}
 					{#if m.role !== 'member'}
 						<StatusPill tone={m.role === 'owner' ? 'indigo' : 'neutral'} icon={m.role === 'owner' ? 'crown' : 'shield'}>
 							{ROLE_LABEL[m.role]}
 						</StatusPill>
 					{/if}
-					{#if canRename(m)}
+					{#if canRename(m) || m.userId !== me}
 						<IconButton
 							icon="more"
 							label={m.userId === me ? 'Manage your membership' : `Manage ${m.name}`}
@@ -119,6 +148,17 @@
 		member={target}
 		isMe={target.userId === me}
 		canManage={canManage(target)}
+		canRename={canRename(target)}
+		isBlocked={blocked.has(target.userId)}
+		onreport={() => {
+			reportTarget = { kind: 'person', userId: target.userId, groupId: group.id, name: target.name };
+			reportOpen = true;
+		}}
+		onblock={() => {
+			blocking = target;
+			blockOpen = true;
+		}}
+		onunblock={() => unblock(target)}
 		onrename={() => {
 			renaming = target;
 			renameOpen = true;
@@ -141,6 +181,15 @@
 		onsaved={() => invalidate('app:group')}
 	/>
 {/if}
+<ReportSheet bind:open={reportOpen} target={reportTarget} />
+<ConfirmSheet
+	bind:open={blockOpen}
+	title="Block {blocking?.name ?? 'them'}?"
+	message="You won't see their messages or get notifications from them. They won't be told, and you'll both stay in your groups."
+	confirmLabel="Block"
+	destructive
+	onconfirm={block}
+/>
 <ConfirmSheet
 	bind:open={removeOpen}
 	title="Remove {removing?.name ?? 'member'}?"

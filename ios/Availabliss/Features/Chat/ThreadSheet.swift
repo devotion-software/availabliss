@@ -16,6 +16,7 @@ struct ThreadSheet: View {
     let showInChat: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var app
     @State private var highlightedId: String?
     /// The message whose Reply / Show in chat options are showing.
     @State private var actionsFor: Message?
@@ -25,6 +26,9 @@ struct ThreadSheet: View {
     @State private var showsMenu = false
     /// Your message waiting for "Delete this message?".
     @State private var pendingDelete: Message?
+    /// Someone's message being reported.
+    @State private var reporting: ReportTarget?
+    @State private var toast: String?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -63,6 +67,9 @@ struct ThreadSheet: View {
             if canDelete(message) {
                 options.append(ConfirmOption("Delete", systemImage: "trash", kind: .destructive) { pendingDelete = message })
             }
+            if message.canReport(me: me) {
+                options.append(ConfirmOption("Report\u{2026}", systemImage: "exclamationmark.bubble", kind: .secondary) { report(message) })
+            }
             return options
         }
         .confirmSheet(item: $pendingDelete) { _ in
@@ -72,7 +79,11 @@ struct ThreadSheet: View {
         } options: { message in
             [ConfirmOption("Delete message", systemImage: "trash", kind: .destructive) { Task { await model.delete(message, from: .thread) } }]
         }
+        .sheet(item: $reporting) { target in
+            ReportSheet(target: target) { toast = $0 }
+        }
         .errorAlert($model.threadError)
+        .toast($toast)
     }
 
     private var header: some View {
@@ -126,11 +137,12 @@ struct ThreadSheet: View {
                             openFile: { attachment in Task { await openFile(attachment) } },
                             openingFileId: openingFileId,
                             onShowInChat: { showInChat(message.id) },
+                            onReport: { report(message) },
                             showsInfo: false,
                             tapHint: "Shows reply, show in chat and, on your own messages, edit and delete",
                             quoteHint: "Shows the original message"
                         )
-                        .modifier(SwipeToReply(isEnabled: message.canReply) { reply(to: message) })
+                        .modifier(SwipeToReply(isEnabled: message.canReply && !message.isHidden(blocked: app.blocks.ids, me: me)) { reply(to: message) })
                         .background {
                             RoundedRectangle(cornerRadius: 18, style: .continuous)
                                 .fill(theme.accentSoft)
@@ -178,6 +190,15 @@ struct ThreadSheet: View {
     private func reply(to message: Message) {
         showsMenu = false
         model.replyInThread(to: message)
+    }
+
+    private func report(_ message: Message) {
+        showsMenu = false
+        // After the actions sheet has gone.
+        Task {
+            try? await Task.sleep(for: .seconds(0.35))
+            reporting = ReportTarget.message(message, author: message.authorId.flatMap(group.member))
+        }
     }
 
     private func edit(_ message: Message) {

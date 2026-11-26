@@ -7,6 +7,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.joeherbert.availabliss.core.common.DateTimes
 import dev.joeherbert.availabliss.core.common.UserMessage
 import dev.joeherbert.availabliss.core.data.GroupsRepository
+import dev.joeherbert.availabliss.core.data.ModerationRepository
 import dev.joeherbert.availabliss.core.data.UserRepository
 import dev.joeherbert.availabliss.core.live.LiveEvents
 import dev.joeherbert.availabliss.core.live.LivePayload
@@ -41,8 +42,13 @@ data class MemberUi(
     val nameInGroup: String? = null,
     /** Change the name they go by in this group: your own, or as an admin anyone's. */
     val canRename: Boolean = false,
+    /** You blocked them: their messages are hidden from you ("Blocked" on their row). */
+    val blocked: Boolean = false,
 ) {
-    val hasActions: Boolean get() = canRename || canPromote || canDemote || canRemove
+    /** Report and Block / Unblock: anyone but you. */
+    val canModerate: Boolean get() = !isMe
+
+    val hasActions: Boolean get() = canRename || canPromote || canDemote || canRemove || canModerate
 }
 
 /** "Change name in group" for one member: [draft] starts as the name they go by now. */
@@ -67,6 +73,7 @@ data class NameEditorUi(
 /** Destructive actions waiting for confirmation. */
 sealed interface ConfirmAction {
     data class Remove(val member: MemberUi) : ConfirmAction
+    data class Block(val member: MemberUi) : ConfirmAction
 }
 
 /** "sam@example.com" / "@sam" + "Invited · invite expires Saturday 28 November", or the link. */
@@ -115,10 +122,11 @@ class MembersViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val groups: GroupsRepository,
     private val users: UserRepository,
+    private val moderation: ModerationRepository,
     liveEvents: LiveEvents,
 ) : ViewModel() {
 
-    private val groupId: String = savedStateHandle.get<String>("groupId").orEmpty()
+    val groupId: String = savedStateHandle.get<String>("groupId").orEmpty()
 
     private val _state = MutableStateFlow(MembersUiState())
     val state: StateFlow<MembersUiState> = _state.asStateFlow()
@@ -128,9 +136,10 @@ class MembersViewModel @Inject constructor(
     init {
         viewModelScope.launch { recipients.state.collect { r -> _state.update { it.copy(recipients = r) } } }
         viewModelScope.launch {
-            combine(groups.group(groupId), users.user) { group, user -> group to user?.id }.collect { (group, meId) ->
-                if (group != null) _state.update { it.withGroup(group, meId) }
-            }
+            combine(groups.group(groupId), users.user, moderation.blockedIds) { group, user, blocked -> Triple(group, user?.id, blocked) }
+                .collect { (group, meId, blocked) ->
+                    if (group != null) _state.update { it.withGroup(group, meId, blocked) }
+                }
         }
         refresh()
         viewModelScope.launch {
@@ -293,6 +302,20 @@ class MembersViewModel @Inject constructor(
         }
     }
 
+    // region Blocking
+    /** Block asks first; see [confirm]. */
+    fun requestBlock(member: MemberUi) = _state.update { it.copy(confirm = ConfirmAction.Block(member)) }
+
+    fun unblock(member: MemberUi) {
+        viewModelScope.launch {
+            when (val result = moderation.unblock(member.userId)) {
+                is ApiResult.Success -> showMessage("${member.name} is unblocked")
+                is ApiResult.Failure -> showMessage(result.error.message)
+            }
+        }
+    }
+    // endregion
+
     fun requestRemove(member: MemberUi) = _state.update { it.copy(confirm = ConfirmAction.Remove(member)) }
 
     fun dismissConfirm() = _state.update { it.copy(confirm = null) }
@@ -303,16 +326,21 @@ class MembersViewModel @Inject constructor(
         viewModelScope.launch {
             val result: ApiResult<Unit> = when (action) {
                 is ConfirmAction.Remove -> groups.removeMember(groupId, action.member.userId)
+                is ConfirmAction.Block -> moderation.block(action.member.userId)
             }
             when (result) {
                 is ApiResult.Success -> _state.update {
-                    it.copy(working = false, confirm = null)
+                    it.copy(
+                        working = false,
+                        confirm = null,
+                        message = (action as? ConfirmAction.Block)?.let { b -> UserMessage("${b.member.name} is blocked") } ?: it.message,
+                    )
                 }
                 is ApiResult.Failure -> _state.update {
                     it.copy(working = false, confirm = null, message = UserMessage(result.error.message))
                 }
             }
-            groups.refreshGroups()
+            if (action is ConfirmAction.Remove) groups.refreshGroups()
         }
     }
     // endregion
@@ -321,7 +349,7 @@ class MembersViewModel @Inject constructor(
 
     private fun showMessage(text: String) = _state.update { it.copy(message = UserMessage(text)) }
 
-    private fun MembersUiState.withGroup(group: Group, meId: String?): MembersUiState {
+    private fun MembersUiState.withGroup(group: Group, meId: String?, blocked: Set<String>): MembersUiState {
         val myRole = group.members.firstOrNull { it.userId == meId }?.role ?: group.role
         val members = group.members
             .sortedWith(compareBy({ it.userId != meId }, { it.role.ordinal }, { it.name.lowercase() }))
@@ -340,6 +368,7 @@ class MembersViewModel @Inject constructor(
                     canRemove = manageable,
                     nameInGroup = m.nameInGroup,
                     canRename = isMe || myRole.isAdmin,
+                    blocked = !isMe && m.userId in blocked,
                 )
             }
         return copy(

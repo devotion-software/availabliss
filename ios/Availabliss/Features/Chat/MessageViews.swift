@@ -27,11 +27,14 @@ struct MessageRow: View {
     var onOpenThread: (() -> Void)?
     /// In a thread: go to this message in the chat.
     var onShowInChat: (() -> Void)?
+    /// Report someone else's message (nil hides "Report…").
+    var onReport: (() -> Void)?
     /// Whether the menu has "Info" (tapping the bubble runs `openInfo` either way).
     var showsInfo = true
     var tapHint = "Shows message info"
     var quoteHint = "Shows the thread"
     @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var app
     /// "More reactions" is open.
     @State private var isPickingReaction = false
     /// Bumped on each double-tap heart, for the burst and the tap.
@@ -41,8 +44,15 @@ struct MessageRow: View {
     private var author: Member? { message.authorId.flatMap(group.member) }
 
     private var quote: MessageQuote? {
-        message.replyTo.map { MessageQuote(preview: $0, name: ReplyNames.name(of: $0.authorId, fallback: $0.authorName, group: group, me: me)) }
+        message.replyTo.map {
+            MessageQuote(
+                preview: $0, name: ReplyNames.name(of: $0.authorId, fallback: $0.authorName, group: group, me: me),
+                isBlocked: $0.isBlocked(blocked: app.blocks.ids, me: me))
+        }
     }
+
+    /// By someone you blocked: collapsed, with no content or actions.
+    private var isHidden: Bool { message.isHidden(blocked: app.blocks.ids, me: me) }
 
     private func react(_ emoji: String) {
         Task { await model.react(to: message, with: emoji) }
@@ -94,6 +104,9 @@ struct MessageRow: View {
             if let onEdit, message.place == nil { Button(action: onEdit) { Label("Edit", systemImage: "pencil") } }
             if let onDelete { Button(role: .destructive, action: onDelete) { Label("Delete", systemImage: "trash") } }
         }
+        if let onReport, message.canReport(me: me) {
+            Button(action: onReport) { Label("Report\u{2026}", systemImage: "exclamationmark.bubble") }
+        }
     }
 
     /// "Everyone's in", or "It's on" when it was confirmed anyway, then " · 1 maybe" when the
@@ -123,6 +136,14 @@ struct MessageRow: View {
     }
 
     @ViewBuilder private var content: some View {
+        if isHidden {
+            BlockedMessageRow()
+        } else {
+            visibleContent
+        }
+    }
+
+    @ViewBuilder private var visibleContent: some View {
         switch message.kind {
         case .system:
             // A confirmed proposal ("Everyone's in for …", or "It's on for …" when confirmed anyway)
@@ -249,6 +270,7 @@ extension MessageRow {
             if let onEdit, message.place == nil { Button("Edit", action: onEdit) }
             if let onDelete { Button("Delete", action: onDelete) }
         }
+        if let onReport, message.canReport(me: me) { Button("Report", action: onReport) }
     }
 }
 
@@ -313,6 +335,31 @@ private struct DeletedBubble: View {
     }
 }
 
+/// A message from someone you blocked, in its place: collapsed, muted and with nothing of what
+/// they said (no reactions, menu, reply or info). Drawn like a deleted message.
+private struct BlockedMessageRow: View {
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "hand.raised")
+                .font(.system(size: 12, weight: .semibold))
+                .accessibilityHidden(true)
+            Text("Message from someone you blocked")
+                .bodyFont(13, relativeTo: .footnote)
+                .italic()
+        }
+        .foregroundStyle(theme.muted)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 7)
+        .background(Capsule().strokeBorder(theme.line3, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+        .padding(.leading, 36)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Message from someone you blocked")
+    }
+}
+
 /// Who a quoted message is from, as the chat names people.
 enum ReplyNames {
     static func name(of authorId: String?, fallback: String?, group: Group, me: String?) -> String {
@@ -325,6 +372,12 @@ enum ReplyNames {
 struct MessageQuote: Equatable {
     let preview: Message.ReplyPreview
     let name: String
+    /// By someone you blocked: "Blocked message" instead of what it said.
+    var isBlocked = false
+
+    var snippet: String { isBlocked ? "Blocked message" : preview.snippet }
+    /// Shown in italics: deleted, or by someone you blocked.
+    var isMuted: Bool { preview.deleted || isBlocked }
 }
 
 /// Swipe a message right to reply: it follows your finger, an arrow fades in behind it, and past
@@ -423,9 +476,9 @@ private struct QuoteBlock: View {
                         .bodyFont(12, .semibold, relativeTo: .caption)
                         .foregroundStyle(isMine ? theme.onAccent : theme.accentInk)
                         .lineLimit(1)
-                    Text(quote.preview.snippet)
+                    Text(quote.snippet)
                         .bodyFont(12, relativeTo: .caption)
-                        .italic(quote.preview.deleted)
+                        .italic(quote.isMuted)
                         .foregroundStyle(isMine ? theme.onAccent.opacity(0.82) : theme.muted)
                         .lineLimit(1)
                 }
@@ -439,7 +492,7 @@ private struct QuoteBlock: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Replying to \(quote.name): \(quote.preview.snippet)")
+        .accessibilityLabel("Replying to \(quote.name): \(quote.snippet)")
         .accessibilityHint(hint)
     }
 }

@@ -28,6 +28,8 @@ export interface LivePayloads {
 	/** Someone's busy time changed: refetch availability. */
 	'availability.changed': { userId: string };
 	'notification.created': AppNotification;
+	/** You blocked or unblocked someone (on any device): everyone you've blocked now. */
+	'blocks.changed': { blockedUserIds: string[] };
 }
 
 /** The proposal inside any proposal.* payload. */

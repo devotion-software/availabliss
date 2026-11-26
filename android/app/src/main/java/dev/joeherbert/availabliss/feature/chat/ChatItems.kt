@@ -77,6 +77,13 @@ sealed interface ChatItem {
         val myReaction: String? = null,
         /** Can be reacted to: sent and not deleted. */
         val canReact: Boolean = false,
+        /** Someone else's message: long-press offers Report… */
+        val canReport: Boolean = false,
+        /**
+         * From someone you blocked: drawn like a deleted message ("Message from someone you
+         * blocked"), with no content, reactions, menu or reply.
+         */
+        val blocked: Boolean = false,
     ) : ChatItem {
         override val key get() = id
     }
@@ -123,6 +130,8 @@ sealed interface ChatItem {
         val reactions: List<ReactionUi> = emptyList(),
         val myReaction: String? = null,
         val canReact: Boolean = false,
+        /** Someone else's poll: long-press offers Report… */
+        val canReport: Boolean = false,
     ) : ChatItem {
         override val key get() = id
     }
@@ -149,6 +158,8 @@ fun buildChatItems(
     conflicts: Map<String, List<String>> = emptyMap(),
     /** You're an owner or admin: you can propose any date poll's winner, not just your own. */
     isAdmin: Boolean = false,
+    /** People you blocked: their messages collapse to a row with no content. */
+    blocked: Set<String> = emptySet(),
 ): List<ChatItem> {
     val items = mutableListOf<ChatItem>()
     // Deleted messages get no receipt (they can't be opened for info).
@@ -168,6 +179,8 @@ fun buildChatItems(
         val receipt = if (m.id == latestOwn?.id) receiptFor(m, directory) else null
         val authorName = directory.displayName(m.authorId, youSuffix = false)
         when {
+            m.isFromBlocked(blocked) -> items += blockedItem(m)
+
             // A confirmation; until its event loads (or if it was deleted) it stays a plain line.
             m.kind == MessageKind.System && m.eventId != null && events[m.eventId] != null ->
                 items += confirmedItem(m, events.getValue(m.eventId), proposals, now)
@@ -184,6 +197,7 @@ fun buildChatItems(
                     reactions = reactionsFor(m, directory),
                     myReaction = myReaction(m, directory),
                     canReact = m.canReact,
+                    canReport = m.canReport(directory),
                 )
 
             m.kind == MessageKind.Proposal && m.proposalId != null -> {
@@ -252,13 +266,14 @@ fun buildChatItems(
                         deleted = m.deleted,
                         canEdit = own && m.kind == MessageKind.Text && !m.deleted && location == null,
                         canReply = m.canReply,
-                        quote = if (m.deleted) null else m.replyTo?.let { quoteFor(it, directory) },
+                        quote = if (m.deleted) null else m.replyTo?.let { quoteFor(it, directory, blocked) },
                         inThread = m.replyTo != null || m.id in repliedTo,
                         attachments = attachments,
                         location = location,
                         reactions = reactionsFor(m, directory),
                         myReaction = myReaction(m, directory),
                         canReact = m.canReact,
+                        canReport = m.canReport(directory),
                     )
                 }
             }
@@ -268,6 +283,32 @@ fun buildChatItems(
     }
     return items
 }
+
+/** A text message or poll by someone you blocked: shown collapsed, with no content. */
+internal fun Message.isFromBlocked(blocked: Set<String>): Boolean =
+    authorId != null && authorId in blocked && (kind == MessageKind.Text || kind == MessageKind.Poll)
+
+/** Someone else's text message, poll or shared place can be reported (not group updates or deleted ones). */
+internal fun Message.canReport(directory: MemberDirectory): Boolean =
+    authorId != null && !directory.isMe(authorId) && !deleted && (kind == MessageKind.Text || kind == MessageKind.Poll)
+
+/** What a blocked person's message shows instead of itself. */
+const val BLOCKED_MESSAGE_TEXT = "Message from someone you blocked"
+
+/** A quote of a blocked person's message. */
+const val BLOCKED_QUOTE_TEXT = "Blocked message"
+
+private fun blockedItem(m: Message) = ChatItem.Text(
+    id = m.id,
+    text = BLOCKED_MESSAGE_TEXT,
+    own = false,
+    // No avatar or name: just the muted row.
+    author = null,
+    showAvatar = false,
+    accessibilityLabel = BLOCKED_MESSAGE_TEXT,
+    deleted = true,
+    blocked = true,
+)
 
 /** A message's reactions as pills: each emoji, how many, whether you're one, and who ("You and Ana"). */
 internal fun reactionsFor(m: Message, directory: MemberDirectory): List<ReactionUi> =
@@ -395,12 +436,16 @@ fun replyAuthorName(authorId: String?, fallback: String?, directory: MemberDirec
     else -> authorId?.let { directory[it]?.name } ?: fallback ?: "Someone"
 }
 
-private fun quoteFor(reply: MessageReply, directory: MemberDirectory) = BubbleQuote(
-    messageId = reply.id,
-    name = replyAuthorName(reply.authorId, reply.authorName, directory),
-    snippet = reply.snippet,
-    deleted = reply.deleted,
-)
+internal fun quoteFor(reply: MessageReply, directory: MemberDirectory, blocked: Set<String> = emptySet()): BubbleQuote {
+    val fromBlocked = reply.authorId != null && reply.authorId in blocked
+    return BubbleQuote(
+        messageId = reply.id,
+        name = replyAuthorName(reply.authorId, reply.authorName, directory),
+        snippet = if (fromBlocked) BLOCKED_QUOTE_TEXT else reply.snippet,
+        // Drawn in italics, like a deleted one.
+        deleted = reply.deleted || fromBlocked,
+    )
+}
 
 /** Quotes aren't republished when the original changes: refreshes loaded replies to [original]. */
 private fun List<Message>.withQuotesOf(original: Message): List<Message> = map { m ->

@@ -19,6 +19,8 @@ enum AppRoute: Hashable {
     case appearance
     case calendars
     case region
+    /// Settings → Blocked people.
+    case blockedPeople
     /// My plans: every plan across your groups (from Activity).
     case myPlans
 }
@@ -159,7 +161,7 @@ extension AppRoute {
         switch self {
         case .group(let id), .groupSection(let id, _): id
         case .members(let groupId): groupId
-        case .proposal, .appearance, .calendars, .region, .myPlans: nil
+        case .proposal, .appearance, .calendars, .region, .blockedPeople, .myPlans: nil
         }
     }
 }

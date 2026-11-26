@@ -37,6 +37,9 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -97,6 +100,7 @@ import dev.joeherbert.availabliss.designsystem.component.chat.MessageBubble
 import dev.joeherbert.availabliss.designsystem.component.chat.PollCard
 import dev.joeherbert.availabliss.designsystem.component.chat.ProposalCard
 import dev.joeherbert.availabliss.designsystem.component.chat.ProposalCardUi
+import dev.joeherbert.availabliss.designsystem.component.chat.QuickReactionRow
 import dev.joeherbert.availabliss.designsystem.component.chat.ReactionPickerSheet
 import dev.joeherbert.availabliss.designsystem.component.chat.ReactionPills
 import dev.joeherbert.availabliss.designsystem.component.chat.ReadReceipt
@@ -112,6 +116,8 @@ import dev.joeherbert.availabliss.feature.common.AddToCalendarButton
 import dev.joeherbert.availabliss.feature.common.AddToCalendarEffect
 import dev.joeherbert.availabliss.feature.common.AddToCalendarState
 import dev.joeherbert.availabliss.feature.proposal.ProposalPrefill
+import dev.joeherbert.availabliss.feature.report.ReportFlow
+import dev.joeherbert.availabliss.feature.report.ReportViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -167,6 +173,8 @@ data class ChatActions(
     val onMedia: () -> Unit = {},
     /** Reacting to a message with an emoji (picking yours again takes it back). */
     val onReact: (messageId: String, emoji: String) -> Unit = { _, _ -> },
+    /** Report… on someone else's message: opens the report sheet. */
+    val onReport: (messageId: String) -> Unit = {},
 )
 
 /** The group's chat (full screen; back returns to the calendar tab). */
@@ -182,6 +190,7 @@ fun GroupChatTab(
     /** "Propose this" on a date poll: the propose form with that time. */
     onProposeSlot: (ProposalPrefill) -> Unit = {},
     viewModel: ChatViewModel = hiltViewModel(),
+    reportViewModel: ReportViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbar = rememberSnackbarHostState()
@@ -258,6 +267,7 @@ fun GroupChatTab(
             onLocation = viewModel::openLocationSheet,
             onOpenLocation = { openingLocation = it },
             onReact = viewModel::react,
+            onReport = { messageId -> viewModel.reportTargetFor(messageId)?.let(reportViewModel::open) },
         )
     }
     // The same rows inside the thread sheet, where tapping one offers Reply / Show in chat.
@@ -335,6 +345,7 @@ fun GroupChatTab(
             onShowInChat = viewer.messageIds?.let { ids -> { index: Int -> ids.getOrNull(index)?.let(viewModel::showMediaInChat) } },
         )
     }
+    ReportFlow(reportViewModel, snackbar)
     if (state.confirmDeleteId != null) {
         DeleteMessageDialog(onConfirm = viewModel::confirmDelete, onDismiss = viewModel::dismissDelete)
     }
@@ -609,13 +620,14 @@ internal fun ChatRow(
                 accessibilityLabel = item.accessibilityLabel,
                 edited = item.edited,
                 deleted = item.deleted,
-                menuActions = remember(item.id, item.canEdit, item.canReply, item.inThread, actions) {
+                menuActions = remember(item.id, item.canEdit, item.canReply, item.inThread, item.canReport, actions) {
                     listOfNotNull(
                         BubbleAction("Reply") { actions.onReply(item.id) }.takeIf { item.canReply },
                         BubbleAction("View thread") { actions.onOpenThread(item.id) }.takeIf { item.inThread },
                         actions.onShowInChat?.let { show -> BubbleAction("Show in chat") { show(item.id) } },
                         BubbleAction("Edit") { actions.onEditMessage(item.id) }.takeIf { item.canEdit },
                         BubbleAction("Delete", destructive = true) { actions.onDeleteMessage(item.id) }.takeIf { item.canEdit },
+                        BubbleAction("Report…", destructive = true) { actions.onReport(item.id) }.takeIf { item.canReport },
                     )
                 },
                 quote = item.quote,
@@ -658,40 +670,72 @@ internal fun ChatRow(
         }
         is ChatItem.PollItem -> SwipeToReply(enabled = item.canReply, onReply = { actions.onReply(item.id) }) {
             var picking by remember { mutableStateOf(false) }
+            var menuOpen by remember { mutableStateOf(false) }
             val haptics = LocalHapticFeedback.current
             Column(Modifier.fillMaxWidth(), horizontalAlignment = if (item.own) Alignment.End else Alignment.Start) {
-                PollCard(
-                    poll = item.poll,
-                    onToggle = { optionId -> actions.onVote(item.id, optionId) },
-                    onClose = { actions.onClosePoll(item.id) },
-                    onEdit = { actions.onEditPoll(item.id) },
-                    onPropose = actions.onProposeOption?.let { propose -> { optionId -> propose(item.id, optionId) } },
-                    modifier = Modifier
-                        .widthIn(max = 300.dp)
-                        .fillMaxWidth()
-                        // A long press on the poll (not an option) reacts to it; a double tap is ❤️.
-                        .then(
-                            if (item.canReact) Modifier
-                                .pointerInput(item.id) {
-                                    detectTapGestures(
-                                        onLongPress = {
-                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            picking = true
-                                        },
-                                        onDoubleTap = { actions.onReact(item.id, Reactions.HEART) },
-                                    )
-                                }
-                                .semantics {
-                                    customActions = listOf(
-                                        CustomAccessibilityAction("React") {
-                                            picking = true
-                                            true
-                                        },
-                                    )
-                                }
-                            else Modifier,
-                        ),
-                )
+                Box {
+                    PollCard(
+                        poll = item.poll,
+                        onToggle = { optionId -> actions.onVote(item.id, optionId) },
+                        onClose = { actions.onClosePoll(item.id) },
+                        onEdit = { actions.onEditPoll(item.id) },
+                        onPropose = actions.onProposeOption?.let { propose -> { optionId -> propose(item.id, optionId) } },
+                        modifier = Modifier
+                            .widthIn(max = 300.dp)
+                            .fillMaxWidth()
+                            // A long press on the poll (not an option) opens its menu (reactions, Report…); a double tap is ❤️.
+                            .then(
+                                if (item.canReact || item.canReport) Modifier
+                                    .pointerInput(item.id, item.canReact) {
+                                        detectTapGestures(
+                                            onLongPress = {
+                                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                menuOpen = true
+                                            },
+                                            onDoubleTap = if (item.canReact) ({ actions.onReact(item.id, Reactions.HEART) }) else null,
+                                        )
+                                    }
+                                    .semantics {
+                                        customActions = listOfNotNull(
+                                            CustomAccessibilityAction("React") {
+                                                picking = true
+                                                true
+                                            }.takeIf { item.canReact },
+                                            CustomAccessibilityAction("Report…") {
+                                                actions.onReport(item.id)
+                                                true
+                                            }.takeIf { item.canReport },
+                                        )
+                                    }
+                                else Modifier,
+                            ),
+                    )
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, containerColor = AvailablissTheme.colors.bg) {
+                        if (item.canReact) {
+                            QuickReactionRow(
+                                current = item.myReaction,
+                                onPick = { emoji ->
+                                    menuOpen = false
+                                    actions.onReact(item.id, emoji)
+                                },
+                                onMore = {
+                                    menuOpen = false
+                                    picking = true
+                                },
+                            )
+                        }
+                        if (item.canReport) {
+                            if (item.canReact) HorizontalDivider(Modifier.padding(vertical = 4.dp), color = AvailablissTheme.colors.line)
+                            DropdownMenuItem(
+                                text = { Text("Report…", style = AvailablissTheme.type.bodySmallStrong, color = AvailablissTheme.colors.warnInk) },
+                                onClick = {
+                                    menuOpen = false
+                                    actions.onReport(item.id)
+                                },
+                            )
+                        }
+                    }
+                }
                 ReactionPills(
                     item.reactions,
                     own = item.own,

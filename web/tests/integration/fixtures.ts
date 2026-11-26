@@ -7,7 +7,7 @@ import './setup';
 import { inArray } from 'drizzle-orm';
 import type { Requirement } from '#lib/types';
 import { db } from '#lib/server/db';
-import { groupMembers, groups, user } from '#lib/server/db/schema';
+import { groupMembers, groups, reports, user } from '#lib/server/db/schema';
 import { newId } from '#lib/server/ids';
 import { ApiError } from '#lib/server/http';
 
@@ -68,6 +68,8 @@ export function fixture(prefix: string) {
 			const created = await db.select({ id: groups.id }).from(groups).where(inArray(groups.createdBy, userIds));
 			const groupIds = [...new Set([...memberOf, ...created].map((r) => r.id))];
 			if (groupIds.length) await db.delete(groups).where(inArray(groups.id, groupIds));
+			// Reports outlive their people (set null), so remove the ones the tests made.
+			await db.delete(reports).where(inArray(reports.reporterId, userIds));
 			await db.delete(user).where(inArray(user.id, userIds));
 		}
 	};

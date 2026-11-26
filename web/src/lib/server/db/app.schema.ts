@@ -20,6 +20,7 @@ import {
 	CALENDAR_PROVIDERS,
 	NOTIFICATION_KINDS,
 	REPEATS,
+	REPORT_REASONS,
 	RESPONSE_KINDS,
 	ROLES,
 	type Requirement,
@@ -533,6 +534,56 @@ export const messageReactions = mysqlTable(
 		createdAt: createdAt()
 	},
 	(t) => [primaryKey({ columns: [t.messageId, t.userId] })]
+);
+
+// ─── Moderation ───────────────────────────────────────────────────────────
+
+/** People a user blocked: their messages are hidden from the blocker, and they can't push or nudge them. */
+export const userBlocks = mysqlTable(
+	'user_blocks',
+	{
+		blockerId: userRef('blocker_id'),
+		blockedId: userRef('blocked_id'),
+		createdAt: createdAt()
+	},
+	(t) => [primaryKey({ columns: [t.blockerId, t.blockedId] }), index('user_blocks_blocked_idx').on(t.blockedId)]
+);
+
+/** What a report captured at the time, so it survives edits and deletion. */
+export interface ReportSnapshot {
+	/** The reported person's name as the reporter saw it. */
+	userName: string | null;
+	groupName: string | null;
+	message?: {
+		kind: string;
+		text: string | null;
+		createdAt: string;
+		attachments: { kind: string; name: string; storageKey: string }[];
+		location: MessageLocation | null;
+	};
+}
+
+/**
+ * Reports of a message or a person, for the operator to act on. Kept when the reporter, the
+ * reported person or the group goes (set null), with what was reported in `snapshot`.
+ */
+export const reports = mysqlTable(
+	'reports',
+	{
+		id: id(),
+		reporterId: varchar('reporter_id', { length: 36 }).references(() => user.id, { onDelete: 'set null' }),
+		reportedUserId: varchar('reported_user_id', { length: 36 }).references(() => user.id, { onDelete: 'set null' }),
+		groupId: varchar('group_id', { length: 36 }).references(() => groups.id, { onDelete: 'set null' }),
+		// No foreign key: messages are only soft-deleted, and the snapshot keeps what it said.
+		messageId: varchar('message_id', { length: 36 }),
+		reason: mysqlEnum('reason', REPORT_REASONS).notNull(),
+		details: text('details'),
+		snapshot: json('snapshot').$type<ReportSnapshot>().notNull(),
+		status: mysqlEnum('status', ['open', 'dismissed', 'actioned']).default('open').notNull(),
+		createdAt: createdAt(),
+		resolvedAt: instant('resolved_at')
+	},
+	(t) => [index('reports_status_created_idx').on(t.status, t.createdAt), index('reports_reported_user_idx').on(t.reportedUserId)]
 );
 
 // ─── Notifications & push ─────────────────────────────────────────────────

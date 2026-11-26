@@ -470,8 +470,10 @@ struct ChatSummary: Decodable, Sendable, Identifiable, Equatable {
         let createdAt: Date
 
         /// "You: See you there", "Mo: Poll: Pizza?", or a group update as it is. Same as web and Android.
-        func preview(me: String?) -> String {
-            let line = Message.ReplyPreview(id: id, authorId: authorId, authorName: authorName, kind: kind, text: text, deleted: deleted).snippet
+        /// Someone you blocked: "Mo: Blocked message".
+        func preview(me: String?, blocked: Set<String> = []) -> String {
+            let line = Message.ReplyPreview(id: id, authorId: authorId, authorName: authorName, kind: kind, text: text, deleted: deleted)
+                .snippet(blocked: blocked, me: me)
             guard let authorId else { return line }
             let who = authorId == me ? "You" : (authorName?.split(separator: " ").first.map(String.init) ?? "Someone")
             return "\(who): \(line)"

@@ -9,6 +9,7 @@ import dev.joeherbert.availabliss.core.common.ApplicationScope
 import dev.joeherbert.availabliss.core.data.AppPreferences
 import dev.joeherbert.availabliss.core.data.CalendarsRepository
 import dev.joeherbert.availabliss.core.data.GroupsRepository
+import dev.joeherbert.availabliss.core.data.ModerationRepository
 import dev.joeherbert.availabliss.core.data.NotificationSettingsRepository
 import dev.joeherbert.availabliss.core.data.NotificationsRepository
 import dev.joeherbert.availabliss.core.data.UserRepository
@@ -48,6 +49,7 @@ class SessionManager @Inject constructor(
     private val calendars: CalendarsRepository,
     private val notifications: NotificationsRepository,
     private val notificationSettings: NotificationSettingsRepository,
+    private val moderation: ModerationRepository,
     private val prefs: AppPreferences,
     private val push: PushRegistrar,
     private val liveEvents: LiveEvents,
@@ -112,6 +114,8 @@ class SessionManager @Inject constructor(
             users.restore()
             if (users.refresh() is ApiResult.Success) {
                 launch { configureBilling() }
+                // Who you've blocked, so their messages collapse in the chat.
+                launch { moderation.refresh() }
                 push.register()
             }
         }
@@ -164,6 +168,7 @@ class SessionManager @Inject constructor(
         calendars.clear()
         notifications.clear()
         notificationSettings.clear()
+        moderation.clear()
         prefs.clearSession()
         widgets.onSignedOut()
     }

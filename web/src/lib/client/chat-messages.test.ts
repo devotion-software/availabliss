@@ -6,6 +6,8 @@ import {
 	canEditMessage,
 	canModifyMessage,
 	canReplyTo,
+	canReport,
+	isFromBlocked,
 	deletedCopy,
 	replyAuthorName,
 	replyPreview,
@@ -229,5 +231,26 @@ describe('searchSnippet', () => {
 	});
 	test('no match: the text from the start', () => {
 		expect(searchSnippet(msg({ body: 'hello there' }), 'zzz')).toEqual({ before: 'hello there', match: '', after: '' });
+	});
+});
+
+describe('reporting and blocking', () => {
+	test("only someone else's sent text message or poll can be reported", () => {
+		expect(canReport(msg({ authorId: 'u2' }), 'me')).toBe(true);
+		expect(canReport(msg({ authorId: 'u2', kind: 'poll' }), 'me')).toBe(true);
+		expect(canReport(msg(), 'me')).toBe(false);
+		expect(canReport(msg({ authorId: null, kind: 'system' }), 'me')).toBe(false);
+		expect(canReport(msg({ authorId: 'u2', deleted: true }), 'me')).toBe(false);
+		expect(canReport(msg({ authorId: 'u2', kind: 'proposal' }), 'me')).toBe(false);
+		expect(canReport(msg({ authorId: 'u2', id: 'temp-1' }), 'me')).toBe(false);
+	});
+
+	test("a blocked person's texts and polls are collapsed, but not their cards or group updates", () => {
+		const blocked = new Set(['u2']);
+		expect(isFromBlocked(msg({ authorId: 'u2' }), blocked)).toBe(true);
+		expect(isFromBlocked(msg({ authorId: 'u2', kind: 'poll' }), blocked)).toBe(true);
+		expect(isFromBlocked(msg({ authorId: 'u2', kind: 'proposal' }), blocked)).toBe(false);
+		expect(isFromBlocked(msg({ authorId: null, kind: 'system' }), blocked)).toBe(false);
+		expect(isFromBlocked(msg({ authorId: 'u3' }), blocked)).toBe(false);
 	});
 });

@@ -166,6 +166,10 @@ struct ProfileView: View {
             ) {
                 app.router.push(.region)
             }
+            divider
+            SettingsRow(title: "Blocked people", systemImage: "hand.raised", value: app.blocks.ids.isEmpty ? nil : "\(app.blocks.ids.count)") {
+                app.router.push(.blockedPeople)
+            }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 4)

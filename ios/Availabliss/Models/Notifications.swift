@@ -67,6 +67,8 @@ struct LiveEvent: Sendable {
         case memberChanged = "member.changed"
         case availabilityChanged = "availability.changed"
         case notificationCreated = "notification.created"
+        /// `{ blockedUserIds }`: only to you, after you block or unblock someone.
+        case blocksChanged = "blocks.changed"
         /// Not from the server: the stream reconnected and events may have been missed, so refetch.
         case reconnected = "client.reconnected"
     }

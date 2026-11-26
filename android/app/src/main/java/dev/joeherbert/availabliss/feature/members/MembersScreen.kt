@@ -76,10 +76,18 @@ import dev.joeherbert.availabliss.designsystem.theme.Spacing
 import dev.joeherbert.availabliss.feature.common.InviteLinkSection
 import dev.joeherbert.availabliss.feature.common.InviteRecipient
 import dev.joeherbert.availabliss.feature.common.InviteRecipientsField
+import dev.joeherbert.availabliss.feature.report.ReportFlow
+import dev.joeherbert.availabliss.feature.report.ReportTarget
+import dev.joeherbert.availabliss.feature.report.ReportViewModel
 
 /** Members & invites for one group. (The group's photo, Leave group and Delete group are in Group settings.) */
 @Composable
-fun MembersScreen(onBack: () -> Unit, onLeftGroup: () -> Unit, viewModel: MembersViewModel = hiltViewModel()) {
+fun MembersScreen(
+    onBack: () -> Unit,
+    onLeftGroup: () -> Unit,
+    viewModel: MembersViewModel = hiltViewModel(),
+    reportViewModel: ReportViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbar = rememberSnackbarHostState()
     val context = LocalContext.current
@@ -114,6 +122,11 @@ fun MembersScreen(onBack: () -> Unit, onLeftGroup: () -> Unit, viewModel: Member
             onRemove = viewModel::requestRemove,
             onRename = viewModel::openNameEditor,
             onRetry = viewModel::refresh,
+            onReport = { member ->
+                reportViewModel.open(ReportTarget(userId = member.userId, groupId = viewModel.groupId, name = member.name))
+            },
+            onBlock = viewModel::requestBlock,
+            onUnblock = viewModel::unblock,
         )
     }
     MembersContent(state = state, snackbar = snackbar, actions = actions)
@@ -128,6 +141,8 @@ fun MembersScreen(onBack: () -> Unit, onLeftGroup: () -> Unit, viewModel: Member
             onDismiss = viewModel::closeNameEditor,
         )
     }
+
+    ReportFlow(reportViewModel, snackbar)
 
     state.confirm?.let { action ->
         ConfirmDialog(
@@ -154,6 +169,11 @@ data class MembersActions(
     val onRemove: (MemberUi) -> Unit = {},
     val onRename: (MemberUi) -> Unit = {},
     val onRetry: () -> Unit = {},
+    /** Report <name>…: the report sheet for this person in this group. */
+    val onReport: (MemberUi) -> Unit = {},
+    /** Block asks first; Unblock doesn't. */
+    val onBlock: (MemberUi) -> Unit = {},
+    val onUnblock: (MemberUi) -> Unit = {},
 )
 
 @Composable
@@ -223,6 +243,7 @@ private fun MemberRow(member: MemberUi, actions: MembersActions) {
             )
             Text(
                 buildAnnotatedString {
+                    if (member.blocked) withStyle(SpanStyle(color = colors.warnInk, fontWeight = FontWeight.SemiBold)) { append("Blocked · ") }
                     if (member.nameInGroup != null) withStyle(SpanStyle(color = colors.muted)) { append("Name in this group · ") }
                     withStyle(SpanStyle(color = if (member.synced) colors.muted else colors.warnInk)) {
                         append(if (member.synced) "Synced" else "Not synced yet")
@@ -265,6 +286,28 @@ private fun MemberRow(member: MemberUi, actions: MembersActions) {
                             },
                         )
                     }
+                    if (member.canModerate) {
+                        DropdownMenuItem(
+                            text = { Text("Report ${member.name}…", style = type.bodySmallStrong, color = colors.warnInk) },
+                            onClick = {
+                                menuOpen = false
+                                actions.onReport(member)
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    if (member.blocked) "Unblock ${member.name}" else "Block ${member.name}",
+                                    style = type.bodySmallStrong,
+                                    color = if (member.blocked) colors.ink else colors.warnInk,
+                                )
+                            },
+                            onClick = {
+                                menuOpen = false
+                                if (member.blocked) actions.onUnblock(member) else actions.onBlock(member)
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -275,6 +318,11 @@ private fun MemberRow(member: MemberUi, actions: MembersActions) {
 private fun ConfirmDialog(action: ConfirmAction, groupName: String, working: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     val (title, body, cta) = when (action) {
         is ConfirmAction.Remove -> Triple("Remove ${action.member.name}?", "They'll lose access to $groupName and its chat.", "Remove")
+        is ConfirmAction.Block -> Triple(
+            "Block ${action.member.name}?",
+            "You won't see their messages or get notifications from them. They won't be told, and you'll both stay in your groups.",
+            "Block",
+        )
     }
     ConfirmSheet(
         title = title,

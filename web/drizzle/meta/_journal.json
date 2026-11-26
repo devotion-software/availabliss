@@ -323,6 +323,13 @@
       "when": 1795113463541,
       "tag": "0045_message_reactions",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "5",
+      "when": 1795692938574,
+      "tag": "0046_reports_and_blocks",
+      "breakpoints": true
     }
   ]
 }

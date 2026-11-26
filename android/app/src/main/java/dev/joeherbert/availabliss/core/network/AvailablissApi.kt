@@ -2,6 +2,7 @@ package dev.joeherbert.availabliss.core.network
 
 import dev.joeherbert.availabliss.core.network.model.Attachment
 import dev.joeherbert.availabliss.core.network.model.Availability
+import dev.joeherbert.availabliss.core.network.model.BlockedUsersResponse
 import dev.joeherbert.availabliss.core.network.model.BlocksResponse
 import dev.joeherbert.availabliss.core.network.model.BusyResponse
 import dev.joeherbert.availabliss.core.network.model.CalDavRequest
@@ -63,6 +64,8 @@ import dev.joeherbert.availabliss.core.network.model.ReadNotificationsRequest
 import dev.joeherbert.availabliss.core.network.model.ReceiptsRequest
 import dev.joeherbert.availabliss.core.network.model.RegisterDeviceRequest
 import dev.joeherbert.availabliss.core.network.model.RenameTemplateRequest
+import dev.joeherbert.availabliss.core.network.model.ReportBody
+import dev.joeherbert.availabliss.core.network.model.ReportResult
 import dev.joeherbert.availabliss.core.network.model.RequirementPreview
 import dev.joeherbert.availabliss.core.network.model.RequirementPreviewRequest
 import dev.joeherbert.availabliss.core.network.model.RequirementTemplate
@@ -549,6 +552,22 @@ interface AvailablissApi {
 
     @DELETE("api/v1/devices/{token}")
     suspend fun unregisterDevice(@Path("token") token: String)
+    // endregion
+
+    // region Reporting & blocking
+    /** Reports a message (and its author) or a person; `block` blocks them too. 20 / hour. */
+    @POST("api/v1/reports")
+    suspend fun report(@Body body: ReportBody): ReportResult
+
+    /** Everyone you blocked, most recent first. An older server answers 404 (nobody is blocked). */
+    @GET("api/v1/me/blocked")
+    suspend fun getBlocked(): BlockedUsersResponse
+
+    @PUT("api/v1/me/blocked/{userId}")
+    suspend fun block(@Path("userId") userId: String)
+
+    @DELETE("api/v1/me/blocked/{userId}")
+    suspend fun unblock(@Path("userId") userId: String)
     // endregion
 
     companion object {

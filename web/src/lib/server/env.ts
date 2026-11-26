@@ -98,6 +98,8 @@ export const env = {
 
 	email: {
 		from: optional('EMAIL_FROM') ?? 'Availabliss <no-reply@availabliss.local>',
+		/** Where reports of messages and people are emailed (unset: only logged). */
+		reportsTo: optional('REPORTS_EMAIL'),
 		resendApiKey: optional('RESEND_API_KEY'),
 		smtpHost: optional('SMTP_HOST'),
 		smtpPort: Number(optional('SMTP_PORT') ?? 587),

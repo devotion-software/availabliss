@@ -33,6 +33,7 @@ import { slotLabel } from './availability/labels';
 import { publishToGroup } from './realtime';
 import { markChatRead, notify } from './notifications';
 import { displayName } from './names';
+import { blockedIds, notByBlocked } from './moderation';
 import { attachmentsFor, attachmentSummary, claimUploads, deleteMessageAttachments, pendingUploads } from './attachments';
 
 type MessageRow = typeof messages.$inferSelect;
@@ -361,7 +362,8 @@ export async function setReaction(messageId: string, userId: string, emoji: stri
 			title: group?.name ?? 'New reaction',
 			body: pushPreview(text ? `${who} reacted ${emoji} to “${text}”` : `${who} reacted ${emoji} to your message`),
 			data: { messageId, reaction: emoji },
-			record: false
+			record: false,
+			actorId: userId
 		});
 	}
 	return result;
@@ -514,10 +516,12 @@ const likePattern = (text: string) => `%${text.replace(/[\\%_]/g, (c) => `\\${c}
 /**
  * Messages in a group's chat containing `text` (case-insensitive): in a message or caption, a poll's
  * question or options, a file's name, or a shared place's name or address. Newest first; deleted
- * messages and group updates aren't searched.
+ * messages, group updates and messages from people you blocked aren't searched.
  */
 export async function searchMessages(groupId: string, userId: string, text: string, limit: number) {
 	await requireMember(groupId, userId);
+	// Nothing from people you blocked (docs/API.md, Reporting and blocking).
+	const blocked = await blockedIds(userId);
 	const like = likePattern(text);
 	const matches = or(
 		sql`${messages.body} LIKE ${like}`,
@@ -532,7 +536,15 @@ export async function searchMessages(groupId: string, userId: string, text: stri
 		.select({ message: messages })
 		.from(messages)
 		.leftJoin(polls, eq(polls.id, messages.pollId))
-		.where(and(eq(messages.groupId, groupId), isNull(messages.deletedAt), inArray(messages.kind, ['text', 'poll']), matches))
+		.where(
+			and(
+				eq(messages.groupId, groupId),
+				isNull(messages.deletedAt),
+				inArray(messages.kind, ['text', 'poll']),
+				notByBlocked(messages.authorId, blocked),
+				matches
+			)
+		)
 		.orderBy(desc(messages.seq))
 		.limit(limit + 1);
 	const hasMore = rows.length > limit;
@@ -644,7 +656,8 @@ export async function postMessage(groupId: string, authorId: string | null, inpu
 				title: group?.name ?? 'New message',
 				body: pushPreview(`${author}: ${poll ?? (input.location ? locationSummary(input.location) : input.body || attachmentSummary(uploads))}`),
 				data: { messageId: id },
-				record: 'per-group'
+				record: 'per-group',
+				actorId: authorId
 			}
 		);
 	}

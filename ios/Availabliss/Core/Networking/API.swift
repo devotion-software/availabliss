@@ -50,6 +50,17 @@ enum API {
         static func updateNotificationSettings(_ patch: NotificationSettingsPatch) -> Endpoint<NotificationSettings> {
             .init(.patch, "/me/notification-settings", body: patch)
         }
+        /// Everyone you blocked, most recent first. An older server answers 404: nobody is blocked.
+        static func blocked() -> Endpoint<BlockedUsersResponse> { .init(.get, "/me/blocked") }
+        /// Blocks someone you share a group with (blocking twice changes nothing).
+        static func block(userId: String) -> Endpoint<EmptyResponse> { .init(.put, "/me/blocked/\(userId.pathEncoded)") }
+        static func unblock(userId: String) -> Endpoint<EmptyResponse> { .init(.delete, "/me/blocked/\(userId.pathEncoded)") }
+    }
+
+    // MARK: Reporting
+    enum Reports {
+        /// Reports a message or a person (and blocks them too with `block: true`). 20 an hour.
+        static func create(_ body: ReportBody) -> Endpoint<ReportResult> { .init(.post, "/reports", body: body) }
     }
 
     // MARK: Usernames

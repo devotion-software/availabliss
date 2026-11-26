@@ -14,6 +14,7 @@
 	import { regionFromUser, regionPatch, type RegionValue } from '#lib/components/region/region';
 	import AppearanceSection from '#lib/components/settings/AppearanceSection.svelte';
 	import PasskeysSection from '#lib/components/settings/PasskeysSection.svelte';
+	import BlockedPeopleSection from '#lib/components/settings/BlockedPeopleSection.svelte';
 	import SignInMethodsSection from '#lib/components/settings/SignInMethodsSection.svelte';
 	import PlanSection from '#lib/components/settings/PlanSection.svelte';
 	import TemplatesSection from '#lib/components/settings/TemplatesSection.svelte';
@@ -202,6 +203,8 @@
 			<SignInMethodsSection email={data.user.email} />
 
 			<PasskeysSection />
+
+			<BlockedPeopleSection />
 
 			<GlassPanel as="section" padding="16px" gap={10} aria-labelledby="account-title">
 				<h2 class="eyebrow" id="account-title">Account</h2>

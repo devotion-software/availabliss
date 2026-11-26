@@ -13,7 +13,7 @@ import dev.joeherbert.availabliss.feature.common.AddToCalendarState
 import dev.joeherbert.availabliss.feature.common.MemberDirectory
 
 /** The message list (newest first) from what it's built of. */
-internal fun ItemInputs.toItems(me: String?): List<ChatItem> = buildChatItems(
+internal fun ItemInputs.toItems(me: String?, blocked: Set<String> = emptySet()): List<ChatItem> = buildChatItems(
     messages = messages,
     directory = MemberDirectory(group?.members.orEmpty(), me),
     memberCount = group?.memberCount ?: 0,
@@ -21,9 +21,10 @@ internal fun ItemInputs.toItems(me: String?): List<ChatItem> = buildChatItems(
     events = events,
     conflicts = conflicts,
     isAdmin = group?.role?.isAdmin == true,
+    blocked = blocked,
 ).asReversed()
 
-internal fun ChatData.toUi(items: List<ChatItem>, me: String?, cal: AddToCalendarState): ChatUiState {
+internal fun ChatData.toUi(items: List<ChatItem>, me: String?, cal: AddToCalendarState, blocked: Set<String> = emptySet()): ChatUiState {
     val g = group
     val others = g?.members.orEmpty().filter { it.userId != me }.map { it.name.firstName() }
     return ChatUiState(
@@ -47,7 +48,7 @@ internal fun ChatData.toUi(items: List<ChatItem>, me: String?, cal: AddToCalenda
         },
         confirmDeleteId = confirmDeleteId,
         calendar = cal,
-        thread = thread?.toUi(MemberDirectory(g?.members.orEmpty(), me), g?.memberCount ?: 0, me),
+        thread = thread?.toUi(MemberDirectory(g?.members.orEmpty(), me), g?.memberCount ?: 0, me, blocked),
         showInChat = showInChat,
         info = infoSheet?.let { sheet ->
             sheet.toUi(messages.firstOrNull { it.id == sheet.messageId }, MemberDirectory(g?.members.orEmpty(), me))
@@ -63,9 +64,9 @@ internal fun ChatData.toUi(items: List<ChatItem>, me: String?, cal: AddToCalenda
     )
 }
 
-private fun ThreadSession.toUi(directory: MemberDirectory, memberCount: Int, me: String?): ThreadUi {
-    val target = threadReplyTarget(messages, pickedId, me)
-    val items = buildChatItems(messages, directory, memberCount, proposals = emptyMap(), events = emptyMap())
+private fun ThreadSession.toUi(directory: MemberDirectory, memberCount: Int, me: String?, blocked: Set<String>): ThreadUi {
+    val target = threadReplyTarget(messages.filterNot { it.isFromBlocked(blocked) }, pickedId, me)
+    val items = buildChatItems(messages, directory, memberCount, proposals = emptyMap(), events = emptyMap(), blocked = blocked)
         // A thread is for replying: proposing a date poll's winner happens in the chat.
         .map { if (it is ChatItem.PollItem) it.copy(poll = it.poll.copy(canPropose = false)) else it }
         // No receipt rows, and no Edit / Delete / View thread from inside a thread.

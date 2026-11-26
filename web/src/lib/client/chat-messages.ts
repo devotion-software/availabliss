@@ -28,6 +28,16 @@ export function applyMessageUpdate(messages: Message[], updated: Message): Messa
 /** Can be replied to: sent text and polls that are still there. */
 export const canReplyTo = (m: Message) => (m.kind === 'text' || m.kind === 'poll') && !!m.authorId && !m.deleted && !isTempMessage(m);
 
+/** Someone else's sent text message or poll (not a group update, card or deleted message): it can be reported. */
+export const canReport = (m: Message, meId: string) => canReplyTo(m) && m.authorId !== meId;
+
+/**
+ * A text message or poll from someone you blocked: shown collapsed, without its content
+ * (docs/API.md, Reporting and blocking). Cards and group updates still show.
+ */
+export const isFromBlocked = (m: Pick<Message, 'authorId' | 'kind'>, blocked: ReadonlySet<string>) =>
+	!!m.authorId && (m.kind === 'text' || m.kind === 'poll') && blocked.has(m.authorId);
+
 /** A message as a quote: for "Replying to …", an optimistic reply, and refreshing quotes after it changes. */
 export function replyPreview(m: Message, authorName: string | null = null): MessageReply {
 	// With attachments: the caption, else what they are ("Photo", "GIF", "Plan.pdf").

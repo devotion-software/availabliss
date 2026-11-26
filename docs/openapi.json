@@ -29,6 +29,9 @@
 			"name": "Me"
 		},
 		{
+			"name": "Moderation"
+		},
+		{
 			"name": "Notifications"
 		},
 		{
@@ -2916,7 +2919,7 @@
 					"Chat"
 				],
 				"summary": "Photos or files sent in the chat (newest first)",
-				"description": "Signed in.",
+				"description": "Leaves out what people you blocked sent (and `hasPasses` doesn't count their passes).\n\nSigned in.",
 				"parameters": [
 					{
 						"name": "id",
@@ -4442,7 +4445,7 @@
 					"Chat"
 				],
 				"summary": "Search the chat (newest first)",
-				"description": "Signed in.",
+				"description": "Deleted messages, group updates and messages from people you blocked aren't searched.\n\nSigned in.",
 				"parameters": [
 					{
 						"name": "id",
@@ -6160,6 +6163,167 @@
 								}
 							}
 						}
+					},
+					"401": {
+						"description": "unauthorized: not signed in",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorBody"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "rate_limited (see Retry-After)",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorBody"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/me/blocked": {
+			"get": {
+				"operationId": "getMeBlocked",
+				"tags": [
+					"Moderation"
+				],
+				"summary": "Everyone you blocked",
+				"description": "Most recent first. Hide these people's messages in the chat (docs/API.md, Reporting and blocking).\n\nSigned in.",
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"blocked": {
+											"type": "array",
+											"items": {
+												"$ref": "#/components/schemas/BlockedUser"
+											}
+										}
+									},
+									"required": [
+										"blocked"
+									]
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "unauthorized: not signed in",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorBody"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "rate_limited (see Retry-After)",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorBody"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/me/blocked/{userId}": {
+			"put": {
+				"operationId": "putMeBlockedByUserId",
+				"tags": [
+					"Moderation"
+				],
+				"summary": "Block someone",
+				"description": "Someone you share a group with. Their messages are hidden in your apps, and their chat messages, reactions and nudges no longer push you or appear in Activity. Blocking twice changes nothing. Sends you `blocks.changed`.\n\nSigned in.",
+				"parameters": [
+					{
+						"name": "userId",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"204": {
+						"description": "No content"
+					},
+					"400": {
+						"description": "Yourself",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorBody"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "unauthorized: not signed in",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorBody"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "You don't share a group",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorBody"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "rate_limited (see Retry-After)",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorBody"
+								}
+							}
+						}
+					}
+				}
+			},
+			"delete": {
+				"operationId": "deleteMeBlockedByUserId",
+				"tags": [
+					"Moderation"
+				],
+				"summary": "Unblock someone",
+				"description": "No change if they weren't blocked. Sends you `blocks.changed`.\n\nSigned in.",
+				"parameters": [
+					{
+						"name": "userId",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"204": {
+						"description": "No content"
 					},
 					"401": {
 						"description": "unauthorized: not signed in",
@@ -8409,6 +8573,79 @@
 				}
 			}
 		},
+		"/api/v1/reports": {
+			"post": {
+				"operationId": "postReports",
+				"tags": [
+					"Moderation"
+				],
+				"summary": "Report a message or a person",
+				"description": "A message (its author is reported; not your own, a group update or a deleted message) or a person you share a group with (or blocked). A snapshot of the message is kept, and the team is emailed to act within 24 hours. With `block: true` the person is blocked too.\n\nSigned in.\n\nRate limit: 20 / hour.",
+				"x-rate-limit": "20 / hour",
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/ReportBody"
+							}
+						}
+					}
+				},
+				"responses": {
+					"201": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ReportResult"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Your own message or yourself, a group update, or a deleted message",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorBody"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "unauthorized: not signed in",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorBody"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Not found, or not in your groups",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorBody"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "rate_limited (see Retry-After)",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ApiErrorBody"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
 		"/api/v1/requirements/preview": {
 			"post": {
 				"operationId": "postRequirementsPreview",
@@ -9047,6 +9284,40 @@
 					"slotPosition",
 					"holiday"
 				]
+			},
+			"BlockedUser": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"name": {
+						"type": "string"
+					},
+					"username": {
+						"type": [
+							"string",
+							"null"
+						]
+					},
+					"image": {
+						"type": [
+							"string",
+							"null"
+						]
+					},
+					"blockedAt": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"id",
+					"name",
+					"username",
+					"image",
+					"blockedAt"
+				],
+				"description": "Someone you blocked (GET /me/blocked)."
 			},
 			"BusyBufferMinutes": {
 				"type": "number",
@@ -11585,7 +11856,8 @@
 					"group.updated",
 					"member.changed",
 					"availability.changed",
-					"notification.created"
+					"notification.created",
+					"blocks.changed"
 				]
 			},
 			"ManualBlock": {
@@ -12106,8 +12378,7 @@
 				"required": [
 					"messageId",
 					"reactions"
-				],
-				"description": "A message's reactions after one changed (`PUT`/`DELETE /messages/:id/reaction`, live `message.reactions`)."
+				]
 			},
 			"MessageReply": {
 				"type": "object",
@@ -13212,6 +13483,75 @@
 					"yearly"
 				],
 				"description": "How a block repeats. `monthly` is the same date each month (skipped in months without it); `monthlyWeekday` the same weekday of the month (e.g. the 2nd Tuesday, or the last one if it started in a month's last seven days); `yearly` the same date each year (29 Feb: leap years only)."
+			},
+			"ReportBody": {
+				"type": "object",
+				"properties": {
+					"messageId": {
+						"description": "Report this message (and its author)",
+						"type": "string",
+						"minLength": 1
+					},
+					"userId": {
+						"description": "Report this person (someone you share a group with)",
+						"type": "string",
+						"minLength": 1
+					},
+					"groupId": {
+						"description": "The group it happened in, with `userId`",
+						"type": "string",
+						"minLength": 1
+					},
+					"reason": {
+						"type": "string",
+						"enum": [
+							"spam",
+							"harassment",
+							"inappropriate",
+							"impersonation",
+							"other"
+						]
+					},
+					"details": {
+						"description": "What happened, in the reporter's words",
+						"type": "string",
+						"maxLength": 1000
+					},
+					"block": {
+						"description": "Also block the reported person",
+						"type": "boolean"
+					}
+				},
+				"required": [
+					"reason"
+				]
+			},
+			"ReportReason": {
+				"type": "string",
+				"enum": [
+					"spam",
+					"harassment",
+					"inappropriate",
+					"impersonation",
+					"other"
+				]
+			},
+			"ReportResult": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"blocked": {
+						"type": "boolean",
+						"description": "True when the reported person is now blocked (`block: true`, or already blocked)."
+					}
+				},
+				"required": [
+					"id",
+					"blocked"
+				],
+				"description": "What POST /reports returns."
 			},
 			"Requirement": {
 				"type": "object",

@@ -7,6 +7,7 @@ import { publishToUsers } from './realtime';
 import { sendPush } from './push';
 import { pushRecipients } from './notification-settings';
 import { log } from './log';
+import { whoBlocked } from './moderation';
 
 interface NotifyInput {
 	kind: NotificationKind;
@@ -25,6 +26,8 @@ interface NotifyInput {
 	push?: boolean;
 	/** true: the Activity item is recorded already read, so it doesn't count as unread. */
 	read?: boolean;
+	/** Who caused it: anyone who blocked them gets neither the push nor the Activity item. */
+	actorId?: string;
 }
 
 type Row = typeof notifications.$inferSelect;
@@ -49,7 +52,12 @@ async function colorOf(groupId: string | null | undefined): Promise<string | nul
 }
 
 /** Records an Activity item, publishes it live, and sends a push to each user. */
-export async function notify(userIds: string[], input: NotifyInput): Promise<void> {
+export async function notify(recipients: string[], input: NotifyInput): Promise<void> {
+	let userIds = recipients;
+	if (input.actorId && userIds.length) {
+		const blockers = await whoBlocked(input.actorId, userIds);
+		if (blockers.size) userIds = userIds.filter((id) => !blockers.has(id));
+	}
 	if (!userIds.length) return;
 	const data = { ...input.data, kind: input.kind, ...(input.groupId && { groupId: input.groupId }) };
 

@@ -18,6 +18,8 @@ final class AppModel {
     let deviceCalendar: DeviceCalendarService
     let billing = Billing()
     let groupDetails = GroupDetailStore()
+    /// Who you've blocked: their messages collapse in the chat (Reporting and blocking in API.md).
+    let blocks: BlockedUsersStore
 
     private(set) var unreadNotifications = 0
     /// The first-launch intro has been seen (or skipped), or someone has signed in on this device:
@@ -55,6 +57,7 @@ final class AppModel {
         self.session = session
         self.appearance = AppearanceStore(api: api)
         self.live = LiveEventsClient(api: api)
+        self.blocks = BlockedUsersStore(api: api)
         self.deviceCalendar = DeviceCalendarService(api: api)
         self.push = PushManager(api: api, currentUserId: { session.user?.id })
         unauthorized.handler = { [weak self] token in self?.session.handleUnauthorized(token: token) }
@@ -196,7 +199,8 @@ final class AppModel {
         async let unread: Void = refreshUnread()
         async let calendars: Void = deviceCalendar.syncIfAuthorized()
         async let widgets: Void = onboarded ? WidgetSync.shared.refresh() : ()
-        _ = await (pushReady, unread, calendars, widgets)
+        async let blocked: Void = blocks.refreshQuietly()
+        _ = await (pushReady, unread, calendars, widgets, blocked)
     }
 
     /// The end of the sign-up wizard: what `didSignIn` leaves until then.
@@ -215,13 +219,14 @@ final class AppModel {
         liveTask = nil
         unreadNotifications = 0
         unreadIDs = []
+        blocks.reset()
         push.forget()
         push.setBadge(0)
         router.reset()
         WidgetSync.shared.onSignedOut()
     }
 
-    /// App-wide reactions to live events: delivery receipts and the Activity badge.
+    /// App-wide reactions to live events: delivery receipts, the Activity badge and who's blocked.
     private func startLiveHandling() {
         liveTask?.cancel()
         liveTask = Task { [weak self] in
@@ -244,6 +249,9 @@ final class AppModel {
                     }
                 case .reconnected:
                     await self.refreshUnread()
+                    await self.blocks.refreshQuietly()
+                case .blocksChanged:
+                    if let payload = event.payload(as: BlocksChangedPayload.self) { await self.blocks.apply(payload) }
                 case .memberChanged:
                     // Removed from a group, or it was deleted: leave its screens wherever they're open.
                     if let groupId = event.groupId, let removed = event.removedMemberId, removed == self.session.user?.id {

@@ -10,6 +10,7 @@ import {
 	NOTIFICATION_CATEGORIES,
 	RHYTHMS,
 	REPEATS,
+	REPORT_REASONS,
 	RESPONSE_KINDS,
 	THEME_MODES,
 	TILE_COLORS,
@@ -407,6 +408,18 @@ export const isSingleEmoji = (text: string) => {
 	return graphemes.length === 1 && /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20E3/u.test(text);
 };
 export const reactionSchema = z.object({ emoji: z.string().trim().min(1).max(64).refine(isSingleEmoji, 'React with one emoji') });
+
+/** POST /reports: a message (its author is reported) or a person. */
+export const reportSchema = z
+	.object({
+		messageId: z.string().min(1).optional().describe('Report this message (and its author)'),
+		userId: z.string().min(1).optional().describe('Report this person (someone you share a group with)'),
+		groupId: z.string().min(1).optional().describe('The group it happened in, with `userId`'),
+		reason: z.enum(REPORT_REASONS),
+		details: z.string().trim().max(1000).optional().describe("What happened, in the reporter's words"),
+		block: z.boolean().optional().describe('Also block the reported person')
+	})
+	.refine((r) => !!r.messageId !== !!r.userId, 'Report a message or a person');
 
 export const receiptsSchema = z.object({
 	upTo: z.string().min(1).describe('A message id: it and everything before it'),

@@ -24,6 +24,10 @@ data class ProposalConfirmedPayload(val proposal: Proposal, val event: GroupEven
 @Serializable
 data class ReceiptsPayload(val userId: String, val state: ReceiptState, val receipts: List<MessageReceipt>)
 
+/** `blocks.changed` payload: everyone you've blocked now (only ever sent to you). */
+@Serializable
+data class BlocksChangedPayload(val blockedUserIds: List<String> = emptyList())
+
 @Serializable
 data class MessageReceipt(
     val messageId: String,
@@ -55,6 +59,7 @@ sealed interface LivePayload {
     data class MemberRemoved(val userId: String) : LivePayload
     data class AvailabilityChanged(val userId: String) : LivePayload
     data class NotificationCreated(val notification: AppNotification) : LivePayload
+    data class BlocksChanged(val blockedUserIds: List<String>) : LivePayload
     data class Unknown(val type: String) : LivePayload
 }
 
@@ -83,6 +88,7 @@ fun LiveEvent.decode(json: Json): LivePayload = runCatching {
             else LivePayload.MemberChanged(json.decodeFromJsonElement(Member.serializer(), payload))
         LiveEvent.AVAILABILITY_CHANGED -> LivePayload.AvailabilityChanged(str("userId").orEmpty())
         LiveEvent.NOTIFICATION_CREATED -> LivePayload.NotificationCreated(json.decodeFromJsonElement(AppNotification.serializer(), payload))
+        LiveEvent.BLOCKS_CHANGED -> LivePayload.BlocksChanged(json.decodeFromJsonElement(BlocksChangedPayload.serializer(), payload).blockedUserIds)
         else -> LivePayload.Unknown(type)
     }
 }.getOrElse { LivePayload.Unknown(type) }

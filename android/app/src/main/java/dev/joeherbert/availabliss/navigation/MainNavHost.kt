@@ -58,6 +58,7 @@ import dev.joeherbert.availabliss.feature.proposal.GroupProposalsViewModel
 import dev.joeherbert.availabliss.feature.proposal.ProposalScreen
 import dev.joeherbert.availabliss.feature.share.ShareScreen
 import dev.joeherbert.availabliss.feature.timing.GroupTimingTab
+import dev.joeherbert.availabliss.feature.you.BlockedPeopleScreen
 import dev.joeherbert.availabliss.feature.you.NotificationSettingsScreen
 import dev.joeherbert.availabliss.feature.you.YouScreen
 
@@ -147,6 +148,7 @@ fun MainNavHost(root: RootViewModel) {
                     onOpenCalendars = { nav.navigate(CalendarsRoute) },
                     onOpenRegion = { nav.navigate(RegionRoute) },
                     onOpenNotifications = { nav.navigate(NotificationSettingsRoute) },
+                    onOpenBlocked = { nav.navigate(BlockedPeopleRoute) },
                     onSignOut = root::signOut,
                 )
             }
@@ -288,6 +290,7 @@ fun MainNavHost(root: RootViewModel) {
             }
             composable<AppearanceRoute> { AppearanceScreen(onBack = { nav.popBackStack() }) }
             composable<NotificationSettingsRoute> { NotificationSettingsScreen(onBack = { nav.popBackStack() }) }
+            composable<BlockedPeopleRoute> { BlockedPeopleScreen(onBack = { nav.popBackStack() }) }
             composable<CalendarsRoute> { CalendarsScreen(onBack = { nav.popBackStack() }) }
             composable<RegionRoute> { RegionScreen(onBack = { nav.popBackStack() }) }
         }

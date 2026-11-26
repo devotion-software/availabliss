@@ -14,6 +14,9 @@ struct ChatView: View {
     @State private var sheet: ChatSheet?
     /// Your message waiting for "Delete this message?".
     @State private var pendingDelete: Message?
+    /// Someone's message being reported.
+    @State private var reporting: ReportTarget?
+    @State private var toast: String?
     /// The original of a tapped quote, briefly highlighted after scrolling to it.
     @State private var highlightedId: String?
     /// Scroll measurements, updated every frame while scrolling: kept out of SwiftUI state so a scroll
@@ -104,6 +107,10 @@ struct ChatView: View {
         .onAppear { app.router.visibleChatGroupId = group.id }
         .onDisappear { if app.router.visibleChatGroupId == group.id { app.router.visibleChatGroupId = nil } }
         .sheet(item: $sheet) { sheet in sheetContent(sheet) }
+        .sheet(item: $reporting) { target in
+            ReportSheet(target: target) { toast = $0 }
+        }
+        .toast($toast)
         // The header's buttons (in GroupTopBar) ask through the shared model.
         .onChange(of: detail.chatHeaderRequest) { _, request in
             guard let request else { return }
@@ -153,9 +160,10 @@ struct ChatView: View {
                             openImage: { attachment in openImage(attachment, in: message) },
                             openFile: { attachment in Task { await openFile(attachment) } },
                             openingFileId: openingFileId,
-                            onOpenThread: message.replyTo != nil || repliedTo.contains(message.id) ? { openThread(message.id) } : nil
+                            onOpenThread: message.replyTo != nil || repliedTo.contains(message.id) ? { openThread(message.id) } : nil,
+                            onReport: { report(message) }
                         )
-                        .modifier(SwipeToReply(isEnabled: message.canReply) { reply(to: message) })
+                        .modifier(SwipeToReply(isEnabled: message.canReply && !message.isHidden(blocked: app.blocks.ids, me: me)) { reply(to: message) })
                         .background {
                             RoundedRectangle(cornerRadius: 18, style: .continuous)
                                 .fill(theme.accentSoft)
@@ -300,6 +308,11 @@ struct ChatView: View {
     private func reply(to message: Message) {
         showsMenu = false
         model.startReplying(to: message)
+    }
+
+    private func report(_ message: Message) {
+        showsMenu = false
+        reporting = ReportTarget.message(message, author: message.authorId.flatMap(group.member))
     }
 
     /// Scrolls to a message (when it's loaded) and flashes it.

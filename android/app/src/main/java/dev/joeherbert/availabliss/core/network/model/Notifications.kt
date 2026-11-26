@@ -82,6 +82,7 @@ data class LiveEvent(
         const val MEMBER_CHANGED = "member.changed"
         const val AVAILABILITY_CHANGED = "availability.changed"
         const val NOTIFICATION_CREATED = "notification.created"
+        const val BLOCKS_CHANGED = "blocks.changed"
     }
 }
 

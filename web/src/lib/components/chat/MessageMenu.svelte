@@ -15,7 +15,7 @@
 
 	/**
 	 * A row of reactions (+ for more, or any emoji typed in) above
-	 * Reply / View thread / Info, and Edit / Delete on your own messages (in a thread: Reply / Show in chat):
+	 * Reply / View thread / Info, Edit / Delete on your own messages and Report on others' (in a thread: Reply / Show in chat):
 	 * opened by long-press, right-click or the bubble's ⋯ button.
 	 * Floats at the pointer (or the button), kept inside the viewport. Same look as the group's More menu.
 	 */
@@ -29,13 +29,15 @@
 		onshowinchat?: () => void;
 		onedit?: () => void;
 		ondelete?: () => void;
+		/** Someone else's message: report it to the team. */
+		onreport?: () => void;
 		/** Reacting: the row of emoji is left out when not given. */
 		onreact?: (emoji: string) => void;
 		/** Your reaction to the message, highlighted (picking it again takes it back). */
 		reacted?: string | null;
 		onclose: () => void;
 	}
-	let { anchor, oninfo, onreply, onthread, onshowinchat, onedit, ondelete, onreact, reacted = null, onclose }: Props = $props();
+	let { anchor, oninfo, onreply, onthread, onshowinchat, onedit, ondelete, onreport, onreact, reacted = null, onclose }: Props = $props();
 
 	// "+": more emoji and a field for any other.
 	let more = $state(false);
@@ -48,7 +50,7 @@
 		}
 	});
 
-	type Item = { label: string; icon: 'reply' | 'chat' | 'arrow-right' | 'info' | 'pencil' | 'trash'; run: () => void; danger?: boolean };
+	type Item = { label: string; icon: 'reply' | 'chat' | 'arrow-right' | 'info' | 'pencil' | 'trash' | 'flag'; run: () => void; danger?: boolean };
 	const items = $derived(
 		[
 			onreply && { label: 'Reply', icon: 'reply', run: onreply },
@@ -56,7 +58,8 @@
 			onshowinchat && { label: 'Show in chat', icon: 'arrow-right', run: onshowinchat },
 			oninfo && { label: 'Info', icon: 'info', run: oninfo },
 			onedit && { label: 'Edit', icon: 'pencil', run: onedit },
-			ondelete && { label: 'Delete', icon: 'trash', run: ondelete, danger: true }
+			ondelete && { label: 'Delete', icon: 'trash', run: ondelete, danger: true },
+			onreport && { label: 'Report…', icon: 'flag', run: onreport, danger: true }
 		].filter(Boolean) as Item[]
 	);
 
