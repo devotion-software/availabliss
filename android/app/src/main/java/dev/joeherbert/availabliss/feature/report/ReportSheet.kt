@@ -21,7 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -78,13 +78,12 @@ fun ReportSheet(
     val name = form.target.name
     AvBottomSheet(title = form.target.title, onDismissRequest = onDismiss) {
         Text(
-            "Why are you reporting this?",
-            style = type.bodySmallStrong,
-            color = colors.ink,
-            modifier = Modifier.semantics { heading() },
+            "Tell us what's wrong. We won't tell $name who reported it.",
+            style = type.body,
+            color = colors.muted,
         )
         GlassPanel(
-            Modifier.fillMaxWidth().selectableGroup(),
+            Modifier.fillMaxWidth().selectableGroup().semantics { contentDescription = "Reason" },
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 2.dp),
             verticalArrangement = Arrangement.Top,
         ) {
@@ -139,7 +138,7 @@ fun ReportSheet(
         }
         form.error?.let { ErrorBanner(it) }
         PrimaryButton(
-            text = "Send",
+            text = "Send report",
             onClick = onSend,
             height = 52.dp,
             shape = Shapes.control,

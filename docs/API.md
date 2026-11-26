@@ -401,7 +401,7 @@ them:
   anyone from a group. In your apps, their messages show as a collapsed "Message from someone you
   blocked" row with no content (a quote of one says "Blocked message"), and the member list shows
   them as blocked. The server leaves their messages and files out of your chat search and Photos and
-  files (`GET /groups/:id/messages/search`, `GET /groups/:id/attachments`). Their chat messages, reactions and nudges no longer push you, add to your
+  files (`GET /groups/:id/messages/search`, `GET /groups/:id/attachments`), and doesn't count them in `unreadCount`. Their chat messages, reactions and nudges no longer push you, add to your
   Activity or email you. Everything else in a shared group (proposals, plans, availability) is
   unchanged, because the group still plans together. The apps load `GET /me/blocked` at sign-in and
   keep it current from `blocks.changed`; an older server answers `404`, which means nobody is

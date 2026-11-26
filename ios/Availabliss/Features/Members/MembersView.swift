@@ -87,7 +87,7 @@ struct MembersView: View {
             case .remove(let member):
                 [ConfirmOption("Remove \(member.firstName)", kind: .destructive) { Task { await model.remove(member) } }]
             case .block(let member):
-                [ConfirmOption("Block \(member.firstName)", systemImage: "hand.raised", kind: .destructive) { Task { await block(member) } }]
+                [ConfirmOption("Block", systemImage: "hand.raised", kind: .destructive) { Task { await block(member) } }]
             }
         }
         .sheet(item: $reporting) { target in
@@ -111,7 +111,7 @@ struct MembersView: View {
     private func block(_ member: Member) async {
         do {
             try await app.blocks.block(member.userId)
-            model.toast = "\(member.firstName) is blocked"
+            model.toast = "\(member.name) is blocked"
         } catch  where !error.isCancellation {
             model.error = error.userMessage
         } catch {}
@@ -120,7 +120,7 @@ struct MembersView: View {
     private func unblock(_ member: Member) async {
         do {
             try await app.blocks.unblock(member.userId)
-            model.toast = "\(member.firstName) is unblocked"
+            model.toast = "\(member.name) is unblocked"
         } catch  where !error.isCancellation {
             model.error = error.userMessage
         } catch {}
@@ -232,19 +232,19 @@ private struct MemberRow: View {
             Button {
                 perform(.report)
             } label: {
-                Label("Report \(member.firstName)\u{2026}", systemImage: "exclamationmark.bubble")
+                Label("Report \(member.name)\u{2026}", systemImage: "exclamationmark.bubble")
             }
             if isBlocked {
                 Button {
                     perform(.unblock)
                 } label: {
-                    Label("Unblock \(member.firstName)", systemImage: "hand.raised.slash")
+                    Label("Unblock \(member.name)", systemImage: "hand.raised.slash")
                 }
             } else {
                 Button(role: .destructive) {
                     perform(.block)
                 } label: {
-                    Label("Block \(member.firstName)", systemImage: "hand.raised")
+                    Label("Block \(member.name)", systemImage: "hand.raised")
                 }
             }
         }

@@ -16,7 +16,7 @@ struct BlockedPeopleView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 ScreenHeader(title: "Blocked people", onBack: { app.router.pop() })
-                Text("You don\u{2019}t see messages from people you block, and they don\u{2019}t notify you. They aren\u{2019}t told, and you both stay in your groups.")
+                Text("You don\u{2019}t see their messages or get notifications from them. They aren\u{2019}t told, and you both stay in your groups.")
                     .bodyFont(13, relativeTo: .subheadline)
                     .foregroundStyle(theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
@@ -48,7 +48,7 @@ struct BlockedPeopleView: View {
         } else {
             StatusView(
                 kind: .empty(
-                    title: "You haven\u{2019}t blocked anyone.", message: "To block someone, open a group\u{2019}s members and tap … next to their name.",
+                    title: "You haven\u{2019}t blocked anyone.", message: "To block someone, use the menu next to their name in a group\u{2019}s member list.",
                     systemImage: "hand.raised")
             )
             .glass(cornerRadius: 24)

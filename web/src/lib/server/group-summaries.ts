@@ -13,6 +13,7 @@ import { syncedUserIds } from './busy';
 import { cachedSlotCount } from './availability/slot-count-cache';
 import { slotNoun } from './availability/labels';
 import { displayName } from './names';
+import { blockedIds, notByBlocked } from './moderation';
 
 const PREVIEW_SIZE = 5;
 
@@ -87,10 +88,12 @@ async function nextEventByGroup(groupIds: string[]): Promise<Map<string, { id: s
 }
 
 /**
- * Messages from others this user hasn't seen, per group. History from before
- * they joined is readable but never counts as unread.
+ * Messages from others this user hasn't seen, per group, not counting people they blocked.
+ * History from before they joined is readable but never counts as unread.
  */
 export async function unreadByGroup(groupIds: string[], userId: string): Promise<Map<string, number>> {
+	// Nothing from people you blocked: their messages are collapsed and don't notify you.
+	const blocked = await blockedIds(userId);
 	const rows = await db
 		.select({ groupId: messages.groupId, count: count() })
 		.from(messages)
@@ -101,6 +104,7 @@ export async function unreadByGroup(groupIds: string[], userId: string): Promise
 				inArray(messages.groupId, groupIds),
 				gte(messages.createdAt, groupMembers.joinedAt),
 				or(isNull(messages.authorId), ne(messages.authorId, userId)),
+				notByBlocked(messages.authorId, blocked),
 				isNull(messageReceipts.seenAt)
 			)
 		)

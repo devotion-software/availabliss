@@ -135,13 +135,18 @@ fun BlockedPeopleContent(state: BlockedPeopleUiState, onBack: () -> Unit, onRetr
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         ScreenHeader(title = "Blocked people", onBack = onBack)
+        Text(
+            "You don't see their messages or get notifications from them. They aren't told, and you both stay in your groups.",
+            style = AvailablissTheme.type.body,
+            color = AvailablissTheme.colors.muted,
+        )
         val people = state.people
         when {
             people == null && state.error != null -> ErrorBanner(state.error, onRetry = onRetry)
             people == null -> LoadingIndicator()
             people.isEmpty() -> EmptyState(
                 title = "You haven't blocked anyone.",
-                body = "To block someone, use their menu in a group's member list.",
+                body = "To block someone, use the menu next to their name in a group's member list.",
                 icon = AvIcons.Shield,
             )
             else -> {

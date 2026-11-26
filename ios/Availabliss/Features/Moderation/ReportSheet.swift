@@ -94,7 +94,7 @@ struct ReportSheet: View {
             if wasBlocked == false {
                 Toggle(isOn: $alsoBlock) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Also block \(target.firstName)").bodyFont(15, .medium)
+                        Text("Also block \(target.name)").bodyFont(15, .medium)
                         Text("You won\u{2019}t see their messages or get notifications from them.")
                             .bodyFont(12, relativeTo: .caption)
                             .foregroundStyle(theme.muted)
@@ -107,7 +107,7 @@ struct ReportSheet: View {
             Button {
                 Task { await send() }
             } label: {
-                LoadingLabel(title: "Send", systemImage: "paperplane", isLoading: isSending)
+                LoadingLabel(title: "Send report", systemImage: "paperplane", isLoading: isSending)
             }
             .buttonStyle(.accent)
             .disabled(reason == nil || isSending)
@@ -117,10 +117,7 @@ struct ReportSheet: View {
     }
 
     private var caption: String {
-        switch target.subject {
-        case .message: "Tell us what\u{2019}s wrong with \(target.firstName)\u{2019}s message. We\u{2019}ll look at it within 24 hours."
-        case .person: "Tell us what\u{2019}s wrong. We\u{2019}ll look at it within 24 hours."
-        }
+        "Tell us what\u{2019}s wrong. We won\u{2019}t tell \(target.name) who reported it."
     }
 
     /// One reason to pick, as a list of radio rows.
@@ -164,7 +161,7 @@ struct ReportSheet: View {
         do {
             let result = try await app.blocks.report(target.body(reason: reason, details: details, block: block), userId: target.userId)
             var toast = "Thanks for reporting. We\u{2019}ll look at it within 24 hours."
-            if result.blocked, wasBlocked == false { toast += " \(target.firstName) is blocked." }
+            if result.blocked, wasBlocked == false { toast += " \(target.name) is blocked." }
             dismiss()
             onSent(toast)
         } catch  where !error.isCancellation {

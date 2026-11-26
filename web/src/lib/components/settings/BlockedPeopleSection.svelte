@@ -35,11 +35,12 @@
 
 <GlassPanel as="section" padding="16px" gap={10} aria-labelledby="blocked-title">
 	<h2 class="eyebrow" id="blocked-title">Blocked people</h2>
-	<p class="hint">You don't see their messages or get notifications from them. They aren't told.</p>
+	<p class="hint">You don't see their messages or get notifications from them. They aren't told, and you both stay in your groups.</p>
 	{#if people === null}
 		<div class="center"><Spinner /></div>
 	{:else if !people.length}
 		<p class="empty">You haven't blocked anyone.</p>
+		<p class="hint">To block someone, use the menu next to their name in a group's member list.</p>
 	{:else}
 		<ul class="people">
 			{#each people as p (p.id)}

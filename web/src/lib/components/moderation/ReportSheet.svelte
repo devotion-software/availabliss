@@ -81,7 +81,7 @@
 		</div>
 		{#if error}<p class="error" id="report-error-{uid}" role="alert">{error}</p>{/if}
 
-		<TextField label="Anything else we should know?" bind:value={details} multiline rows={3} maxlength={1000} />
+		<TextField label="Anything else we should know?" placeholder="Optional" bind:value={details} multiline rows={3} maxlength={1000} />
 
 		{#if target && !alreadyBlocked}
 			<div class="block">

@@ -2,8 +2,9 @@ import './setup';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { and, eq } from 'drizzle-orm';
 import { createGroup } from '#lib/server/groups';
-import { deleteMessage, postMessage, searchMessages, sendText, setReaction } from '#lib/server/chat';
+import { deleteMessage, markReceipts, postMessage, searchMessages, sendText, setReaction } from '#lib/server/chat';
 import { listGroupMedia, uploadAttachment } from '#lib/server/attachments';
+import { unreadByGroup } from '#lib/server/group-summaries';
 import { blockUser, createReport, listBlocked, unblockUser, whoBlocked } from '#lib/server/moderation';
 import { db } from '#lib/server/db';
 import { notifications, reports } from '#lib/server/db/schema';
@@ -114,11 +115,21 @@ describe('blocking', () => {
 		expect((await files(friend)).sort()).toEqual(['friend.pdf', 'troll.pdf']);
 	});
 
+	test("a blocked person's messages don't count as unread", async () => {
+		const last = await sendText(group, me, 'Catching up');
+		await markReceipts(group, me, last.id, 'seen');
+		await markReceipts(group, friend, last.id, 'seen');
+		await sendText(group, troll, 'Unread one');
+		expect((await unreadByGroup([group], me)).get(group) ?? 0).toBe(0);
+		expect((await unreadByGroup([group], friend)).get(group)).toBe(1);
+	});
+
 	test('unblocking brings them back', async () => {
 		await unblockUser(me, troll);
 		await unblockUser(me, troll);
 		expect(await listBlocked(me)).toEqual([]);
 		expect((await listGroupMedia(group, me, 'files', null, 50)).items).toHaveLength(2);
+		expect((await unreadByGroup([group], me)).get(group)).toBeGreaterThan(0);
 		await db.delete(notifications).where(eq(notifications.groupId, group));
 		await sendText(group, troll, 'Friends again?');
 		expect(await chatActivity(me)).toBeDefined();
