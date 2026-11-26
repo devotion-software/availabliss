@@ -524,9 +524,14 @@ async function removeRows(rows: Pick<AttachmentRow, 'id' | 'storageKey' | 'thumb
 
 const keyColumns = { id: messageAttachments.id, storageKey: messageAttachments.storageKey, thumbKey: messageAttachments.thumbKey };
 
-/** Removes a deleted message's attachments, files and all. */
-export async function deleteMessageAttachments(messageId: string): Promise<void> {
-	await removeRows(await db.select(keyColumns).from(messageAttachments).where(eq(messageAttachments.messageId, messageId)));
+/**
+ * Removes a deleted message's attachments, files and all. With `keepFiles` (the message has an open
+ * report) only the rows go: the files stay as evidence until the report is resolved (moderation.ts).
+ */
+export async function deleteMessageAttachments(messageId: string, keepFiles = false): Promise<void> {
+	const rows = await db.select(keyColumns).from(messageAttachments).where(eq(messageAttachments.messageId, messageId));
+	if (!keepFiles) return removeRows(rows);
+	if (rows.length) await db.delete(messageAttachments).where(eq(messageAttachments.messageId, messageId));
 }
 
 /** The stored keys of everything sent in a group, read before it is deleted (the rows go with it). */

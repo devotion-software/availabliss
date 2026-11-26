@@ -1,4 +1,5 @@
 import { betterAuth } from 'better-auth';
+import { APIError } from 'better-auth/api';
 import { and, eq, isNull } from 'drizzle-orm';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { bearer, emailOTP } from 'better-auth/plugins';
@@ -71,6 +72,16 @@ export const auth = betterAuth({
 		}
 	},
 	databaseHooks: {
+		session: {
+			create: {
+				// A suspended account can't sign in by any method (staff, see moderation.ts).
+				async before(session) {
+					const row = await db.query.user.findFirst({ where: eq(schema.user.id, session.userId), columns: { suspendedAt: true } });
+					if (row?.suspendedAt)
+						throw new APIError('FORBIDDEN', { message: 'This account is suspended. Contact support if you think this is a mistake.' });
+				}
+			}
+		},
 		user: {
 			create: {
 				// Everyone gets a username straight away (changed in the sign-up wizard or Settings).

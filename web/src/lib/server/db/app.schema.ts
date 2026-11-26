@@ -558,7 +558,7 @@ export interface ReportSnapshot {
 		kind: string;
 		text: string | null;
 		createdAt: string;
-		attachments: { kind: string; name: string; storageKey: string }[];
+		attachments: { kind: string; name: string; storageKey: string; thumbKey?: string | null }[];
 		location: MessageLocation | null;
 	};
 }
@@ -581,7 +581,10 @@ export const reports = mysqlTable(
 		snapshot: json('snapshot').$type<ReportSnapshot>().notNull(),
 		status: mysqlEnum('status', ['open', 'dismissed', 'actioned']).default('open').notNull(),
 		createdAt: createdAt(),
-		resolvedAt: instant('resolved_at')
+		resolvedAt: instant('resolved_at'),
+		// The staff member who dismissed or acted on it, and what they did or why.
+		resolvedBy: varchar('resolved_by', { length: 36 }).references(() => user.id, { onDelete: 'set null' }),
+		note: text('note')
 	},
 	(t) => [index('reports_status_created_idx').on(t.status, t.createdAt), index('reports_reported_user_idx').on(t.reportedUserId)]
 );

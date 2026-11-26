@@ -4,6 +4,7 @@
  * the blocked person's messages in the blocker's apps and stops their pushes and nudges.
  */
 import { and, desc, eq, inArray, isNull, notInArray, or, type Column } from 'drizzle-orm';
+import { deleteKeys } from './media';
 import { alias } from 'drizzle-orm/mysql-core';
 import type { BlockedUser, ReportReason, ReportResult } from '#lib/types';
 import { db } from './db';
@@ -109,7 +110,12 @@ const REASON_LABELS: Record<ReportReason, string> = {
 async function messageSnapshot(row: typeof messages.$inferSelect): Promise<NonNullable<ReportSnapshot['message']>> {
 	const [files, poll] = await Promise.all([
 		db
-			.select({ kind: messageAttachments.kind, name: messageAttachments.name, storageKey: messageAttachments.storageKey })
+			.select({
+				kind: messageAttachments.kind,
+				name: messageAttachments.name,
+				storageKey: messageAttachments.storageKey,
+				thumbKey: messageAttachments.thumbKey
+			})
 			.from(messageAttachments)
 			.where(eq(messageAttachments.messageId, row.id)),
 		row.pollId ? db.query.polls.findFirst({ where: eq(polls.id, row.pollId), columns: { question: true } }) : null
@@ -200,4 +206,31 @@ export async function createReport(reporterId: string, input: ReportInput): Prom
 		log.warn('moderation', 'REPORTS_EMAIL is not set: nobody was emailed about this report', { reportId: id });
 	}
 	return { id, blocked };
+}
+
+// ─── Evidence ─────────────────────────────────────────────────────────────
+
+/** Whether a message has a report nobody has dealt with yet (its files are kept if it's deleted). */
+export async function hasOpenReport(messageId: string): Promise<boolean> {
+	return !!(await db.query.reports.findFirst({ where: and(eq(reports.messageId, messageId), eq(reports.status, 'open')), columns: { id: true } }));
+}
+
+/**
+ * Once a message has no open reports, deletes the files its reports kept after the message was
+ * deleted. Files still attached to a live message are left alone.
+ */
+export async function releaseEvidence(messageId: string): Promise<void> {
+	if (await hasOpenReport(messageId)) return;
+	const rows = await db.select({ snapshot: reports.snapshot }).from(reports).where(eq(reports.messageId, messageId));
+	const keys = [
+		...new Set(rows.flatMap((r) => r.snapshot.message?.attachments.flatMap((a) => (a.thumbKey ? [a.storageKey, a.thumbKey] : [a.storageKey])) ?? []))
+	];
+	if (!keys.length) return;
+	const live = await db
+		.select({ storageKey: messageAttachments.storageKey, thumbKey: messageAttachments.thumbKey })
+		.from(messageAttachments)
+		.where(eq(messageAttachments.messageId, messageId));
+	const inUse = new Set(live.flatMap((a) => (a.thumbKey ? [a.storageKey, a.thumbKey] : [a.storageKey])));
+	const gone = keys.filter((k) => !inUse.has(k));
+	if (gone.length) await deleteKeys(gone);
 }

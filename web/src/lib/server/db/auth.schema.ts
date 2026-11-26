@@ -23,6 +23,8 @@ export const user = mysqlTable('user', {
 	schoolAuthority: varchar('school_authority', { length: 64 }),
 	timezone: varchar('timezone', { length: 64 }).default('Europe/London').notNull(),
 	onboarded: boolean('onboarded').default(false).notNull(),
+	// Set by staff acting on reports: the account is signed out everywhere and can't sign in again until it's cleared.
+	suspendedAt: timestamp('suspended_at', { fsp: 3 }),
 	// Minutes counted as busy before and after each busy time when finding free slots (0 = none).
 	busyBufferMinutes: int('busy_buffer_minutes').default(0).notNull(),
 	// Pushes before a confirmed plan: 'both' (the day before and an hour before), 'day', 'hour' or 'off'.

@@ -106,7 +106,9 @@ export const env = {
 		smtpSecure: optional('SMTP_SECURE') === 'true',
 		smtpUser: optional('SMTP_USER'),
 		smtpPassword: optional('SMTP_PASSWORD')
-	}
+	},
+	/** Staff who can open /admin to act on reports (account email addresses, comma-separated). */
+	staffEmails: list('STAFF_EMAILS').map((e) => e.toLowerCase())
 } as const;
 
 /**

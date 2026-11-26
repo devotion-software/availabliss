@@ -33,7 +33,7 @@ import { slotLabel } from './availability/labels';
 import { publishToGroup } from './realtime';
 import { markChatRead, notify } from './notifications';
 import { displayName } from './names';
-import { blockedIds, notByBlocked } from './moderation';
+import { blockedIds, hasOpenReport, notByBlocked } from './moderation';
 import { attachmentsFor, attachmentSummary, claimUploads, deleteMessageAttachments, pendingUploads } from './attachments';
 
 type MessageRow = typeof messages.$inferSelect;
@@ -456,7 +456,7 @@ export async function loadReplies(ids: string[]): Promise<Map<string, MessageRep
 
 async function toMessages(rows: MessageRow[], viewerId: string, groupSize: number): Promise<Message[]> {
 	const [pollMap, replies, attachments, reactions] = await Promise.all([
-		loadPolls(rows.flatMap((r) => (r.pollId ? [r.pollId] : []))),
+		loadPolls(rows.flatMap((r) => (r.pollId && !r.deletedAt ? [r.pollId] : []))),
 		loadReplies(rows.flatMap((r) => (r.replyToId ? [r.replyToId] : []))),
 		attachmentsFor(rows.filter((r) => !r.deletedAt && r.kind === 'text').map((r) => r.id)),
 		loadReactions(rows.filter((r) => !r.deletedAt && r.kind !== 'system').map((r) => r.id))
@@ -475,7 +475,7 @@ async function toMessages(rows: MessageRow[], viewerId: string, groupSize: numbe
 			// Older apps only know `body`: without a caption they get a summary of the attachments.
 			// …and for a location, a summary with a maps link.
 			body: r.deletedAt ? null : location ? locationFallback(location) : files.length ? r.body || attachmentSummary(files) : r.body,
-			poll: r.pollId ? (pollMap.get(r.pollId) ?? null) : null,
+			poll: r.pollId && !r.deletedAt ? (pollMap.get(r.pollId) ?? null) : null,
 			proposalId: r.proposalId,
 			eventId: r.eventId,
 			createdAt: r.createdAt.toISOString(),
@@ -730,9 +730,28 @@ export async function editMessage(messageId: string, userId: string, body: strin
 
 export async function deleteMessage(messageId: string, userId: string): Promise<void> {
 	await ownText(messageId, userId);
-	await db.update(messages).set({ body: null, deletedAt: new Date() }).where(eq(messages.id, messageId));
-	await Promise.all([deleteMessageAttachments(messageId), db.delete(messageReactions).where(eq(messageReactions.messageId, messageId))]);
+	await clearMessage(messageId);
 	await publishUpdated(messageId, userId);
+}
+
+/** Deletes a message's text, attachments and reactions; a reported message's files are kept as evidence. */
+async function clearMessage(messageId: string) {
+	await db.update(messages).set({ body: null, deletedAt: new Date() }).where(eq(messages.id, messageId));
+	const keepFiles = await hasOpenReport(messageId);
+	await Promise.all([deleteMessageAttachments(messageId, keepFiles), db.delete(messageReactions).where(eq(messageReactions.messageId, messageId))]);
+}
+
+/**
+ * Staff deleting someone's text message or poll after a report: it shows as deleted for everyone, like
+ * the author deleting it (a poll is no longer sent, but kept with its votes). No-op if it's already deleted.
+ */
+export async function deleteMessageAsStaff(messageId: string): Promise<void> {
+	const row = await db.query.messages.findFirst({ where: eq(messages.id, messageId) });
+	if (!row) throw notFound('Message not found');
+	if (row.deletedAt) return;
+	if (row.kind !== 'text' && row.kind !== 'poll') throw badRequest('Only text messages and polls can be deleted');
+	await clearMessage(messageId);
+	await publishUpdated(messageId, row.authorId ?? '');
 }
 
 export type PollInput =
