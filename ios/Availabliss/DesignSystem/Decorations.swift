@@ -23,7 +23,7 @@ struct Stripes: View {
 }
 
 /// The Availabliss mark: a ring-clock with a heart on top, on a rounded tile.
-/// Drawn in a 120×120 space (matching the brand SVG) and follows light/dark.
+/// Shows the brand icon image and follows the app's light/dark theme.
 struct BrandLogo: View {
     var size: CGFloat = 40
     /// Loading: the mark gently breathes in and out, over and over (not with Reduce Motion).
@@ -33,57 +33,19 @@ struct BrandLogo: View {
     @State private var breathe: CGFloat = 1
 
     var body: some View {
-        let dark = theme.isDark
-        let bg = Color(hex: dark ? 0x1E1B2E : 0xDFF5F8)
-        let ring = Color(hex: dark ? 0x3CC4D8 : 0x0E8197)
-        let heart = Color(hex: dark ? 0xFFFFFF : 0xE0445A)
-        let hand = Color(hex: dark ? 0xFFFFFF : 0x0E8197)
-
-        Canvas { context, canvasSize in
-            context.scaleBy(x: canvasSize.width / 120, y: canvasSize.height / 120)
-
-            let tile = Path(roundedRect: CGRect(x: 0, y: 0, width: 120, height: 120), cornerRadius: 28)
-            context.fill(tile, with: .color(bg))
-
-            let ringPath = Path(ellipseIn: CGRect(x: 32, y: 38, width: 56, height: 56))
-            context.stroke(ringPath, with: .color(ring), lineWidth: 8)
-
-            // Heart, stroked in the tile colour first so it cuts a gap in the ring.
-            var heartContext = context
-            heartContext.translateBy(x: 45.3, y: 20.4)
-            heartContext.scaleBy(x: 1.222, y: 1.222)
-            heartContext.stroke(Self.heart, with: .color(bg), style: StrokeStyle(lineWidth: 3.3, lineJoin: .miter))
-            heartContext.fill(Self.heart, with: .color(heart))
-
-            var hands = Path()
-            hands.move(to: CGPoint(x: 60, y: 52))
-            hands.addLine(to: CGPoint(x: 60, y: 66))
-            hands.addLine(to: CGPoint(x: 70, y: 72))
-            context.stroke(hands, with: .color(hand), style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
-
-            context.fill(Path(ellipseIn: CGRect(x: 56.5, y: 62.5, width: 7, height: 7)), with: .color(hand))
-        }
-        .frame(width: size, height: size)
-        .scaleEffect(breathe)
-        .accessibilityHidden(true)
-        .onAppear {
-            guard animated, !reduceMotion else { return }
-            breathe = 0.9
-            withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true)) { breathe = 1 }
-        }
+        // The brand icon (availabliss-light/-dark.svg, exported to the BrandLogo image sets).
+        Image(theme.isDark ? "BrandLogoDark" : "BrandLogoLight")
+            .resizable()
+            .interpolation(.high)
+            .frame(width: size, height: size)
+            .scaleEffect(breathe)
+            .accessibilityHidden(true)
+            .onAppear {
+                guard animated, !reduceMotion else { return }
+                breathe = 0.9
+                withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true)) { breathe = 1 }
+            }
     }
-
-    /// Heart in a 24×24 space.
-    private static let heart: Path = {
-        var p = Path()
-        p.move(to: CGPoint(x: 12, y: 21))
-        p.addCurve(to: CGPoint(x: 3, y: 7), control1: CGPoint(x: 4, y: 15.5), control2: CGPoint(x: 1, y: 11))
-        p.addCurve(to: CGPoint(x: 12, y: 7), control1: CGPoint(x: 4.6, y: 3.8), control2: CGPoint(x: 9, y: 3.4))
-        p.addCurve(to: CGPoint(x: 21, y: 7), control1: CGPoint(x: 15, y: 3.4), control2: CGPoint(x: 19.4, y: 3.8))
-        p.addCurve(to: CGPoint(x: 12, y: 21), control1: CGPoint(x: 23, y: 11), control2: CGPoint(x: 20, y: 15.5))
-        p.closeSubpath()
-        return p
-    }()
 }
 
 /// Little square legend swatch with a caption.

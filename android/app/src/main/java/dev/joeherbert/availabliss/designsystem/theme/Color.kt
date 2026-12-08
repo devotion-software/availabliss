@@ -203,13 +203,8 @@ fun availablissColors(dark: Boolean, theme: ColorTheme): AvailablissColors {
     }
 }
 
-/** Fixed brand colours of the logo (light/dark variants, independent of colour theme). */
+/** Fixed brand colours (same in every colour theme). */
 object BrandColors {
-    val LogoBgLight = Color(0xFFDFF5F8)
-    val LogoBgDark = Color(0xFF1E1B2E)
-    val LogoRingLight = Color(0xFF0E8197)
-    val LogoRingDark = Color(0xFF3CC4D8)
-    val LogoHeart = Color(0xFFE0445A)
     /** Text on the warn-coloured chat badge (always dark, per the concept). */
     val BadgeInk = Color(0xFF1A1B3A)
 }

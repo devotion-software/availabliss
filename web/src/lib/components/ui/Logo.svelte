@@ -1,5 +1,8 @@
 <script lang="ts">
-	/** The brand mark: a ring-clock with a heart on top, on a soft rounded tile. Follows the app's colour scheme. */
+	/**
+	 * The brand mark: a ring-clock with a heart on top, on a soft rounded tile. Follows the app's colour scheme.
+	 * The markup is availabliss-light/-dark.svg inline (colours as CSS variables), so the heart can pulse on its own.
+	 */
 	interface Props {
 		size?: number;
 		/** Show the "Availabliss" word mark beside it. */
@@ -9,6 +12,9 @@
 		label?: string;
 	}
 	let { size = 34, wordmark = false, animated = false, label }: Props = $props();
+	const uid = $props.id();
+	const gapId = `ring-gap-${uid}`;
+	const heartPath = 'M12 21C4 15.5 1 11 3 7C4.6 3.8 9 3.4 12 7C15 3.4 19.4 3.8 21 7C23 11 20 15.5 12 21Z';
 </script>
 
 <span class="logo" style:--size="{size}px">
@@ -22,15 +28,16 @@
 		aria-label={label}
 		aria-hidden={label ? undefined : 'true'}
 	>
+		<defs>
+			<mask id={gapId} maskUnits="userSpaceOnUse" x="0" y="0" width="120" height="120">
+				<rect width="120" height="120" fill="#FFFFFF" />
+				<path transform="translate(45.3 20.4) scale(1.222)" d={heartPath} fill="#000000" stroke="#000000" stroke-width="3.3" />
+			</mask>
+		</defs>
 		<rect class="bg" width="120" height="120" rx="28" />
-		<circle class="ring" cx="60" cy="66" r="28" fill="none" stroke-width="8" />
+		<circle class="ring" cx="60" cy="66" r="28" fill="none" stroke-width="8" mask="url(#{gapId})" />
 		<g transform="translate(45.3 20.4) scale(1.222)">
-			<path
-				class="heart"
-				d="M12 21C4 15.5 1 11 3 7C4.6 3.8 9 3.4 12 7C15 3.4 19.4 3.8 21 7C23 11 20 15.5 12 21Z"
-				stroke-width="3.3"
-				paint-order="stroke"
-			/>
+			<path class="heart" d={heartPath} />
 		</g>
 		<path
 			class="hands"
@@ -79,7 +86,6 @@
 	}
 	.heart {
 		fill: var(--logo-heart);
-		stroke: var(--logo-bg);
 		transform-box: fill-box;
 		transform-origin: 50% 60%;
 	}
