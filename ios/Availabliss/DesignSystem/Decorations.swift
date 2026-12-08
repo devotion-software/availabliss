@@ -22,43 +22,68 @@ struct Stripes: View {
     }
 }
 
-/// The Availabliss logo: three overlapping circles.
-struct VennLogo: View {
+/// The Availabliss mark: a ring-clock with a heart on top, on a rounded tile.
+/// Drawn in a 120×120 space (matching the brand SVG) and follows light/dark.
+struct BrandLogo: View {
     var size: CGFloat = 40
-    /// Loading: the circles drift apart and back together into their overlap, over and over
-    /// (still with Reduce Motion).
+    /// Loading: the mark gently breathes in and out, over and over (not with Reduce Motion).
     var animated = false
     @Environment(\.theme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// 1 = the logo as drawn; more pushes the circles apart from their shared centre.
-    @State private var spread: CGFloat = 1
+    @State private var breathe: CGFloat = 1
 
     var body: some View {
-        let scale = size / 40
-        ZStack(alignment: .topLeading) {
-            circle(0xFF9E78, x: 14, y: 15, scale: scale)
-            circle(0x8F9BFF, x: 26, y: 15, scale: scale)
-            circle(0x6FD8BB, x: 20, y: 25, scale: scale)
+        let dark = theme.isDark
+        let bg = Color(hex: dark ? 0x1E1B2E : 0xFDF1DC)
+        let ring = Color(hex: dark ? 0xF2B23A : 0xB06F00)
+        let heart = Color(hex: dark ? 0xFFFFFF : 0xE0445A)
+        let hand = Color(hex: dark ? 0xFFFFFF : 0xB06F00)
+
+        Canvas { context, canvasSize in
+            context.scaleBy(x: canvasSize.width / 120, y: canvasSize.height / 120)
+
+            let tile = Path(roundedRect: CGRect(x: 0, y: 0, width: 120, height: 120), cornerRadius: 28)
+            context.fill(tile, with: .color(bg))
+
+            let ringPath = Path(ellipseIn: CGRect(x: 32, y: 38, width: 56, height: 56))
+            context.stroke(ringPath, with: .color(ring), lineWidth: 8)
+
+            // Heart, stroked in the tile colour first so it cuts a gap in the ring.
+            var heartContext = context
+            heartContext.translateBy(x: 45.3, y: 20.4)
+            heartContext.scaleBy(x: 1.222, y: 1.222)
+            heartContext.stroke(Self.heart, with: .color(bg), style: StrokeStyle(lineWidth: 3.3, lineJoin: .miter))
+            heartContext.fill(Self.heart, with: .color(heart))
+
+            var hands = Path()
+            hands.move(to: CGPoint(x: 60, y: 52))
+            hands.addLine(to: CGPoint(x: 60, y: 66))
+            hands.addLine(to: CGPoint(x: 70, y: 72))
+            context.stroke(hands, with: .color(hand), style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
+
+            context.fill(Path(ellipseIn: CGRect(x: 56.5, y: 62.5, width: 7, height: 7)), with: .color(hand))
         }
-        .frame(width: size, height: size, alignment: .topLeading)
-        .compositingGroup()
+        .frame(width: size, height: size)
+        .scaleEffect(breathe)
         .accessibilityHidden(true)
         .onAppear {
             guard animated, !reduceMotion else { return }
-            spread = 1.5
-            withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true)) { spread = 1 }
+            breathe = 0.9
+            withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true)) { breathe = 1 }
         }
     }
 
-    private func circle(_ hex: UInt32, x: CGFloat, y: CGFloat, scale: CGFloat) -> some View {
-        // The centre of the three circles, so they spread out evenly.
-        let cx: CGFloat = 20, cy: CGFloat = 55.0 / 3
-        return Circle()
-            .fill(Color(hex: hex))
-            .frame(width: 20 * scale, height: 20 * scale)
-            .offset(x: (cx + (x - cx) * spread - 10) * scale, y: (cy + (y - cy) * spread - 10) * scale)
-            .blendMode(theme.isDark ? .screen : .multiply)
-    }
+    /// Heart in a 24×24 space.
+    private static let heart: Path = {
+        var p = Path()
+        p.move(to: CGPoint(x: 12, y: 21))
+        p.addCurve(to: CGPoint(x: 3, y: 7), control1: CGPoint(x: 4, y: 15.5), control2: CGPoint(x: 1, y: 11))
+        p.addCurve(to: CGPoint(x: 12, y: 7), control1: CGPoint(x: 4.6, y: 3.8), control2: CGPoint(x: 9, y: 3.4))
+        p.addCurve(to: CGPoint(x: 21, y: 7), control1: CGPoint(x: 15, y: 3.4), control2: CGPoint(x: 19.4, y: 3.8))
+        p.addCurve(to: CGPoint(x: 12, y: 21), control1: CGPoint(x: 23, y: 11), control2: CGPoint(x: 20, y: 15.5))
+        p.closeSubpath()
+        return p
+    }()
 }
 
 /// Little square legend swatch with a caption.

@@ -6,7 +6,7 @@
 	interface Props {
 		title: string;
 		message?: string;
-		/** Line icon; defaults to the Venn mark. */
+		/** Line icon; defaults to the brand mark. */
 		icon?: IconName;
 		compact?: boolean;
 		actions?: Snippet;
@@ -42,7 +42,7 @@
 		margin-bottom: 6px;
 		color: var(--accent-ink);
 	}
-	.mark:has(:global(svg:not(.venn))) {
+	.mark:has(:global(svg:not(.brand-mark))) {
 		width: 56px;
 		height: 56px;
 		border-radius: 18px;

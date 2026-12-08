@@ -143,14 +143,6 @@ svg {
 	color: var(--muted);
 }
 
-/* The Venn logo blends where the circles overlap. */
-.venn circle {
-	mix-blend-mode: multiply;
-}
-:root[data-scheme='dark'] .venn circle {
-	mix-blend-mode: screen;
-}
-
 @media (prefers-reduced-motion: reduce) {
 	*,
 	*::before,

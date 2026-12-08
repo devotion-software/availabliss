@@ -94,7 +94,7 @@ struct SignInView: View {
 
     private var brand: some View {
         HStack(spacing: 10) {
-            VennLogo(size: 40)
+            BrandLogo(size: 40)
             Text("Availabliss").displayFont(22, .bold)
         }
         .accessibilityElement(children: .combine)

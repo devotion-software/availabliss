@@ -99,7 +99,7 @@ import dev.joeherbert.availabliss.designsystem.component.OrbLayout
 import dev.joeherbert.availabliss.designsystem.component.Orbs
 import dev.joeherbert.availabliss.designsystem.component.PrimaryButton
 import dev.joeherbert.availabliss.designsystem.component.TextAction
-import dev.joeherbert.availabliss.designsystem.component.VennLogo
+import dev.joeherbert.availabliss.designsystem.component.BrandLogo
 import dev.joeherbert.availabliss.designsystem.component.glass
 import dev.joeherbert.availabliss.designsystem.theme.AvailablissTheme
 import kotlinx.coroutines.launch
@@ -223,7 +223,7 @@ fun IntroScreen(initialName: String = "", onFinish: (String) -> Unit) {
                     Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start = 24.dp, end = 14.dp, top = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    VennLogo(30.dp, contentDescription = null)
+                    BrandLogo(30.dp, contentDescription = null)
                     Spacer(Modifier.width(10.dp))
                     Text("Availabliss", style = AvailablissTheme.type.headlineSmall.copy(fontSize = 19.sp), color = colors.ink)
                     Spacer(Modifier.weight(1f))

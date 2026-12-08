@@ -1,13 +1,43 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Availabliss "venn" mark: three overlapping circles, centred in the 108dp adaptive canvas. -->
+<!-- The Availabliss mark (ring-clock + heart), ported from availabliss-android-fg.svg.
+     That SVG's viewBox is -15 -15 150 150, so a 150 viewport shifted by 15 maps it onto the
+     108dp adaptive canvas with the mark inside the 66dp safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <group android:translateX="34" android:translateY="34">
-        <path android:fillColor="#FF9E78" android:pathData="M4,15a10,10 0,1 0,20 0a10,10 0,1 0,-20 0z" />
-        <path android:fillColor="#8F9BFF" android:fillAlpha="0.92" android:pathData="M16,15a10,10 0,1 0,20 0a10,10 0,1 0,-20 0z" />
-        <path android:fillColor="#6FD8BB" android:fillAlpha="0.92" android:pathData="M10,25a10,10 0,1 0,20 0a10,10 0,1 0,-20 0z" />
+    android:viewportWidth="150"
+    android:viewportHeight="150">
+    <group android:translateX="15" android:translateY="15">
+        <!-- Ring: circle cx=60 cy=66 r=28 -->
+        <path
+            android:pathData="M32,66a28,28 0,1 0,56 0a28,28 0,1 0,-56 0z"
+            android:strokeColor="#B06F00"
+            android:strokeWidth="8" />
+        <!-- Heart: translate(45.3 20.4) scale(1.222); stroked in the background colour first
+             (SVG paint-order="stroke") so it cuts a gap in the ring, then filled. -->
+        <group
+            android:translateX="45.3"
+            android:translateY="20.4"
+            android:scaleX="1.222"
+            android:scaleY="1.222">
+            <path
+                android:pathData="M12,21C4,15.5 1,11 3,7C4.6,3.8 9,3.4 12,7C15,3.4 19.4,3.8 21,7C23,11 20,15.5 12,21Z"
+                android:strokeColor="#FDF1DC"
+                android:strokeWidth="3.3" />
+            <path
+                android:pathData="M12,21C4,15.5 1,11 3,7C4.6,3.8 9,3.4 12,7C15,3.4 19.4,3.8 21,7C23,11 20,15.5 12,21Z"
+                android:fillColor="#E0445A" />
+        </group>
+        <!-- Clock hands -->
+        <path
+            android:pathData="M60,52V66L70,72"
+            android:strokeColor="#B06F00"
+            android:strokeWidth="5"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <!-- Hub: circle cx=60 cy=66 r=3.5 -->
+        <path
+            android:pathData="M56.5,66a3.5,3.5 0,1 0,7 0a3.5,3.5 0,1 0,-7 0z"
+            android:fillColor="#B06F00" />
     </group>
 </vector>

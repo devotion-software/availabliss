@@ -340,7 +340,7 @@ private struct ConfirmedView: View {
                         .padding(.top, 8)
                 }
                 VStack(spacing: 18) {
-                    VennLogo(size: 132)
+                    BrandLogo(size: 132)
                         .scaleEffect(bloom ? 1 : 0.6)
                         .opacity(bloom ? 1 : 0)
                     Text(model.everyoneIn ? "Everyone\u{2019}s in." : "It\u{2019}s on.")

@@ -17,9 +17,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -119,37 +128,64 @@ fun AvailablissBackground(
 }
 
 /**
- * The three-circle Availabliss mark. [animated] (loading): the circles drift apart and back
- * together into their overlap, over and over.
+ * The Availabliss mark: a ring-clock with a heart on top, on a rounded tile.
+ * Drawn in the brand SVG's 120×120 space; follows the app's light/dark theme.
+ * [animated] (loading): the mark gently breathes in and out.
  */
 @Composable
-fun VennLogo(size: Dp, modifier: Modifier = Modifier, contentDescription: String? = "Availabliss logo", animated: Boolean = false) {
-    val dark = AvailablissTheme.colors.isDark
-    val spread = if (animated) {
-        rememberInfiniteTransition(label = "venn").animateFloat(
-            initialValue = 1.5f,
+fun BrandLogo(size: Dp, modifier: Modifier = Modifier, contentDescription: String? = "Availabliss logo", animated: Boolean = false) {
+    // Loading: the mark gently breathes in and out, over and over.
+    val breathe = if (animated) {
+        rememberInfiniteTransition(label = "logo").animateFloat(
+            initialValue = 0.9f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-            label = "venn-spread",
+            label = "logo-breathe",
         ).value
     } else {
         1f
     }
+    val dark = AvailablissTheme.colors.isDark
+    val bg = if (dark) BrandColors.LogoBgDark else BrandColors.LogoBgLight
+    val ring = if (dark) BrandColors.LogoRingDark else BrandColors.LogoRingLight
+    val heart = if (dark) Color.White else BrandColors.LogoHeart
+    val hand = if (dark) Color.White else BrandColors.LogoRingLight
     Canvas(
         modifier
             .size(size)
+            .graphicsLayer { scaleX = breathe; scaleY = breathe }
             .then(if (contentDescription != null) Modifier.semantics { this.contentDescription = contentDescription } else Modifier.clearAndSetSemantics { }),
     ) {
-        val u = this.size.width / 40f
-        val r = 10f * u
-        // The circles' shared centre, so they spread out evenly.
-        val cx = 20f
-        val cy = 55f / 3f
-        fun at(x: Float, y: Float) = Offset((cx + (x - cx) * spread) * u, (cy + (y - cy) * spread) * u)
-        // In dark mode the concept blends the circles with `screen`; approximate with slight transparency.
-        val a = if (dark) 0.9f else 1f
-        drawCircle(BrandColors.VennPeach, r, at(14f, 15f), alpha = a)
-        drawCircle(BrandColors.VennPeriwinkle, r, at(26f, 15f), alpha = if (dark) 0.85f else 0.95f)
-        drawCircle(BrandColors.VennMint, r, at(20f, 25f), alpha = if (dark) 0.85f else 0.95f)
+        val u = this.size.width / 120f
+        scale(u, pivot = Offset.Zero) {
+            drawRoundRect(bg, size = Size(120f, 120f), cornerRadius = CornerRadius(28f, 28f))
+            drawCircle(ring, radius = 28f, center = Offset(60f, 66f), style = Stroke(width = 8f))
+            translate(45.3f, 20.4f) {
+                scale(1.222f, pivot = Offset.Zero) {
+                    // Stroke in the tile colour first so the heart cuts a gap in the ring.
+                    drawPath(LogoHeart, bg, style = Stroke(width = 3.3f))
+                    drawPath(LogoHeart, heart)
+                }
+            }
+            drawPath(LogoHands, hand, style = Stroke(width = 5f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawCircle(hand, radius = 3.5f, center = Offset(60f, 66f))
+        }
     }
+}
+
+/** Heart in a 24×24 space. */
+private val LogoHeart = Path().apply {
+    moveTo(12f, 21f)
+    cubicTo(4f, 15.5f, 1f, 11f, 3f, 7f)
+    cubicTo(4.6f, 3.8f, 9f, 3.4f, 12f, 7f)
+    cubicTo(15f, 3.4f, 19.4f, 3.8f, 21f, 7f)
+    cubicTo(23f, 11f, 20f, 15.5f, 12f, 21f)
+    close()
+}
+
+/** Clock hands in the 120×120 logo space. */
+private val LogoHands = Path().apply {
+    moveTo(60f, 52f)
+    lineTo(60f, 66f)
+    lineTo(70f, 72f)
 }

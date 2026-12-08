@@ -76,7 +76,7 @@ import dev.joeherbert.availabliss.designsystem.component.OrbLayout
 import dev.joeherbert.availabliss.designsystem.component.OtpInput
 import dev.joeherbert.availabliss.designsystem.component.PrimaryButton
 import dev.joeherbert.availabliss.designsystem.component.TextAction
-import dev.joeherbert.availabliss.designsystem.component.VennLogo
+import dev.joeherbert.availabliss.designsystem.component.BrandLogo
 import dev.joeherbert.availabliss.designsystem.component.glass
 import dev.joeherbert.availabliss.designsystem.icon.AvIcons
 import dev.joeherbert.availabliss.designsystem.theme.AvailablissPreviewTheme
@@ -150,7 +150,7 @@ fun SignInContent(
             ) {
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        VennLogo(40.dp)
+                        BrandLogo(40.dp)
                         Text("Availabliss", style = type.headlineSmall, color = colors.ink)
                     }
                     Spacer(Modifier.height(if (short) 24.dp else 48.dp))

@@ -159,7 +159,7 @@ struct IntroView: View {
 
     private var topBar: some View {
         HStack(spacing: 10) {
-            VennLogo(size: 30)
+            BrandLogo(size: 30)
             Text("Availabliss").displayFont(19, .bold)
             Spacer()
             Button("Skip") { onFinish(name.trimmingCharacters(in: .whitespacesAndNewlines)) }

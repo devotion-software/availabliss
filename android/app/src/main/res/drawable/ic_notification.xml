@@ -1,14 +1,36 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Monochrome status-bar icon: the venn mark as outlines. -->
+<!-- Monochrome status-bar icon: the outline mark (availabliss-outline-*.svg), cropped to its
+     content (120-unit space, window 20..100). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="40"
-    android:viewportHeight="40">
-    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="3" android:fillColor="#00000000"
-        android:pathData="M4,15a10,10 0,1 0,20 0a10,10 0,1 0,-20 0z" />
-    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="3" android:fillColor="#00000000"
-        android:pathData="M16,15a10,10 0,1 0,20 0a10,10 0,1 0,-20 0z" />
-    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="3" android:fillColor="#00000000"
-        android:pathData="M10,25a10,10 0,1 0,20 0a10,10 0,1 0,-20 0z" />
+    android:viewportWidth="80"
+    android:viewportHeight="80">
+    <group android:translateX="-20" android:translateY="-20">
+        <path
+            android:pathData="M75,42.36A28,28 0,1 1,45 42.36"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="6"
+            android:strokeLineCap="round" />
+        <group
+            android:translateX="45.3"
+            android:translateY="20.4"
+            android:scaleX="1.222"
+            android:scaleY="1.222">
+            <path
+                android:pathData="M12,21C4,15.5 1,11 3,7C4.6,3.8 9,3.4 12,7C15,3.4 19.4,3.8 21,7C23,11 20,15.5 12,21Z"
+                android:strokeColor="#FFFFFFFF"
+                android:strokeWidth="3.7"
+                android:strokeLineJoin="round" />
+        </group>
+        <path
+            android:pathData="M60,52V66L70,72"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="4.5"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M56.5,66a3.5,3.5 0,1 0,7 0a3.5,3.5 0,1 0,-7 0z"
+            android:fillColor="#FFFFFFFF" />
+    </group>
 </vector>

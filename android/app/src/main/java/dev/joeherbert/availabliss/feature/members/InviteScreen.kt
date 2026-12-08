@@ -36,7 +36,7 @@ import dev.joeherbert.availabliss.designsystem.component.OrbLayout
 import dev.joeherbert.availabliss.designsystem.component.PrimaryButton
 import dev.joeherbert.availabliss.designsystem.component.SecondaryButton
 import dev.joeherbert.availabliss.designsystem.component.TextAction
-import dev.joeherbert.availabliss.designsystem.component.VennLogo
+import dev.joeherbert.availabliss.designsystem.component.BrandLogo
 import dev.joeherbert.availabliss.designsystem.icon.AvIcons
 import dev.joeherbert.availabliss.designsystem.theme.AvailablissPreviewTheme
 import dev.joeherbert.availabliss.designsystem.theme.AvailablissTheme
@@ -120,7 +120,7 @@ fun InviteContent(
         ) {
             GlassIconButton(AvIcons.Back, "Back", onBack)
             Spacer(Modifier.weight(1f))
-            VennLogo(72.dp, Modifier.align(Alignment.CenterHorizontally))
+            BrandLogo(72.dp, Modifier.align(Alignment.CenterHorizontally))
             when {
                 state.loading -> LoadingIndicator()
                 state.invalid -> GlassPanel(Modifier.fillMaxWidth(), shape = Shapes.cardLarge, contentPadding = PaddingValues(20.dp)) {

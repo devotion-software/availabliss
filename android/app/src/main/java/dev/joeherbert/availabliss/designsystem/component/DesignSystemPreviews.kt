@@ -116,7 +116,7 @@ private fun PillsPreview() = PreviewCanvas(dark = true, theme = ColorTheme.Lagoo
         }
         SyncRing(5 / 6f, size = 76.dp, strokeWidth = 7.dp, color = AvailablissTheme.colors.ok)
         Avatar(AvatarPerson("ana", "Ana"))
-        VennLogo(40.dp)
+        BrandLogo(40.dp)
     }
     Box(Modifier.fillMaxWidth().height(46.dp).glass(Shapes.inner).stripes(AvailablissTheme.colors.accentSoft))
 }

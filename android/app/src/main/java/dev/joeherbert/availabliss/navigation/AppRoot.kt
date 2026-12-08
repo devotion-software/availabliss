@@ -17,7 +17,7 @@ import dev.joeherbert.availabliss.designsystem.component.AvailablissBackground
 import dev.joeherbert.availabliss.designsystem.component.OrbLayout
 import dev.joeherbert.availabliss.designsystem.component.PrimaryButton
 import dev.joeherbert.availabliss.designsystem.component.TextAction
-import dev.joeherbert.availabliss.designsystem.component.VennLogo
+import dev.joeherbert.availabliss.designsystem.component.BrandLogo
 import dev.joeherbert.availabliss.designsystem.theme.AvailablissTheme
 import dev.joeherbert.availabliss.feature.common.LocalShowsAddToCalendar
 import dev.joeherbert.availabliss.feature.intro.IntroScreen
@@ -52,7 +52,7 @@ private fun SplashScreen(failed: Boolean, onRetry: () -> Unit, onSignOut: () -> 
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         ) {
-            VennLogo(72.dp, contentDescription = if (failed) "Availabliss logo" else "Loading", animated = !failed)
+            BrandLogo(72.dp, contentDescription = if (failed) "Availabliss logo" else "Loading", animated = !failed)
             if (failed) {
                 Text("We couldn't reach Availabliss.", style = AvailablissTheme.type.cardTitle, color = AvailablissTheme.colors.ink)
                 PrimaryButton("Try again", onRetry, height = 50.dp)

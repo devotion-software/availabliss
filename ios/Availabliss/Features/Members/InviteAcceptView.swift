@@ -43,7 +43,7 @@ struct InviteAcceptView: View {
                 nameStep
             } else if let preview {
                 HStack(spacing: 14) {
-                    VennLogo(size: 52)
+                    BrandLogo(size: 52)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(preview.groupName).displayFont(22, .bold)
                         Text("\(preview.inviterName) invited you · \(Formatting.plural(preview.memberCount, "member"))")

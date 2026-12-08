@@ -79,7 +79,7 @@ import dev.joeherbert.availabliss.designsystem.component.StatusPill
 import dev.joeherbert.availabliss.designsystem.component.SyncRing
 import dev.joeherbert.availabliss.designsystem.component.TextAction
 import dev.joeherbert.availabliss.designsystem.component.UserMessageEffect
-import dev.joeherbert.availabliss.designsystem.component.VennLogo
+import dev.joeherbert.availabliss.designsystem.component.BrandLogo
 import dev.joeherbert.availabliss.designsystem.component.rememberSnackbarHostState
 import dev.joeherbert.availabliss.designsystem.icon.AvIcons
 import dev.joeherbert.availabliss.designsystem.theme.AvailablissPreviewTheme
@@ -403,11 +403,11 @@ private fun AllInContent(state: ProposalUiState, actions: ProposalActions) {
     val colors = AvailablissTheme.colors
     val bloom = remember { Animatable(0.6f) }
     LaunchedEffect(Unit) { bloom.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow)) }
-    val breathe by rememberInfiniteTransition(label = "venn").animateFloat(
+    val breathe by rememberInfiniteTransition(label = "logo").animateFloat(
         initialValue = 1f,
         targetValue = 1.04f,
         animationSpec = infiniteRepeatable(tween(2200), RepeatMode.Reverse),
-        label = "venn-breathe",
+        label = "logo-breathe",
     )
     Column(
         Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(start = 14.dp, end = 14.dp, top = 16.dp, bottom = 24.dp),
@@ -429,7 +429,7 @@ private fun AllInContent(state: ProposalUiState, actions: ProposalActions) {
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                VennLogo(34.dp, contentDescription = null)
+                BrandLogo(34.dp, contentDescription = null)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(
                         buildAnnotatedString {
@@ -452,7 +452,7 @@ private fun AllInContent(state: ProposalUiState, actions: ProposalActions) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            VennLogo(
+            BrandLogo(
                 132.dp,
                 contentDescription = null,
                 modifier = Modifier.scale(bloom.value * breathe).alpha(((bloom.value - 0.6f) / 0.4f).coerceIn(0f, 1f)),

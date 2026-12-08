@@ -203,11 +203,13 @@ fun availablissColors(dark: Boolean, theme: ColorTheme): AvailablissColors {
     }
 }
 
-/** Fixed brand colours of the venn logo (same in every theme). */
+/** Fixed brand colours of the logo (light/dark variants, independent of colour theme). */
 object BrandColors {
-    val VennPeach = Color(0xFFFF9E78)
-    val VennPeriwinkle = Color(0xFF8F9BFF)
-    val VennMint = Color(0xFF6FD8BB)
+    val LogoBgLight = Color(0xFFFDF1DC)
+    val LogoBgDark = Color(0xFF1E1B2E)
+    val LogoRingLight = Color(0xFFB06F00)
+    val LogoRingDark = Color(0xFFF2B23A)
+    val LogoHeart = Color(0xFFE0445A)
     /** Text on the warn-coloured chat badge (always dark, per the concept). */
     val BadgeInk = Color(0xFF1A1B3A)
 }
