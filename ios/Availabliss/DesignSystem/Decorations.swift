@@ -34,10 +34,10 @@ struct BrandLogo: View {
 
     var body: some View {
         let dark = theme.isDark
-        let bg = Color(hex: dark ? 0x1E1B2E : 0xFDF1DC)
-        let ring = Color(hex: dark ? 0xF2B23A : 0xB06F00)
+        let bg = Color(hex: dark ? 0x1E1B2E : 0xDFF5F8)
+        let ring = Color(hex: dark ? 0x3CC4D8 : 0x0E8197)
         let heart = Color(hex: dark ? 0xFFFFFF : 0xE0445A)
-        let hand = Color(hex: dark ? 0xFFFFFF : 0xB06F00)
+        let hand = Color(hex: dark ? 0xFFFFFF : 0x0E8197)
 
         Canvas { context, canvasSize in
             context.scaleBy(x: canvasSize.width / 120, y: canvasSize.height / 120)

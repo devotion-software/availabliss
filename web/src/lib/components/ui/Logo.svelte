@@ -50,14 +50,14 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 10px;
-		--logo-bg: #fdf1dc;
-		--logo-ring: #b06f00;
+		--logo-bg: #dff5f8;
+		--logo-ring: #0e8197;
 		--logo-heart: #e0445a;
-		--logo-hand: #b06f00;
+		--logo-hand: #0e8197;
 	}
 	:global(:root[data-scheme='dark']) .logo {
 		--logo-bg: #1e1b2e;
-		--logo-ring: #f2b23a;
+		--logo-ring: #3cc4d8;
 		--logo-heart: #ffffff;
 		--logo-hand: #ffffff;
 	}
